@@ -1,0 +1,174 @@
+﻿<#
+  ① 安裝軟體
+#>
+
+$OdtUrl = 'https://officecdn.microsoft.com/pr/wsus/setup.exe'
+$QsUrl  = 'https://download.teamviewer.com/download/TeamViewerQS_x64.exe'
+$QsDir  = Join-Path $env:ProgramFiles 'TeamViewer QuickSupport'
+$QsExe  = Join-Path $QsDir 'TeamViewerQS_x64.exe'
+
+$Apps = @{
+    chrome = @{ Name = 'Google Chrome'; Id = 'Google.Chrome'; Source = 'winget'
+        Paths = @("$env:ProgramFiles\Google\Chrome\Application\chrome.exe",
+                  "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe",
+                  "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe")
+        FallbackUrl = 'https://dl.google.com/dl/chrome/install/googlechromestandaloneenterprise64.msi'
+        FallbackFile = 'chrome-enterprise-x64.msi' }
+    line = @{ Name = 'LINE'; Id = 'XPFCC4CD725961'; Source = 'msstore'
+        Paths = @("$env:LOCALAPPDATA\LINE\bin\LineLauncher.exe",
+                  "$env:LOCALAPPDATA\LINE\bin\current\LINE.exe") }
+    bandizip = @{ Name = 'Bandizip'; Id = 'Bandisoft.Bandizip'; Source = 'winget'
+        Paths = @("$env:ProgramFiles\Bandizip\Bandizip.exe",
+                  "${env:ProgramFiles(x86)}\Bandizip\Bandizip.exe")
+        FallbackUrl = 'https://bandisoft.app/bandizip/BANDIZIP-SETUP-STD-X64.EXE'
+        FallbackFile = 'BANDIZIP-SETUP-STD-X64.EXE'; FallbackArgs = '/S' }
+    acrobat = @{ Name = 'Adobe Acrobat Reader'; Id = 'Adobe.Acrobat.Reader.64-bit'; Source = 'winget'
+        Paths = @("$env:ProgramFiles\Adobe\Acrobat DC\Acrobat\Acrobat.exe",
+                  "${env:ProgramFiles(x86)}\Adobe\Acrobat Reader DC\Reader\AcroRd32.exe") }
+}
+
+# ---------------- 安裝前檢查（網路、winget），只做一次 ----------------
+$script:InstallReady = $null
+function Test-InstallReady([switch]$NeedWinget) {
+    if ($null -eq $script:InstallReady) {
+        try {
+            $null = Invoke-WebRequest -Uri 'http://www.msftconnecttest.com/connecttest.txt' -UseBasicParsing -TimeoutSec 15
+            Info '網路：正常'
+            $script:InstallReady = $true
+        } catch {
+            Fail '無法連線網路，安裝項目全部略過'
+            $script:InstallReady = $false
+        }
+    }
+    if (-not $script:InstallReady) { return $false }
+
+    if ($NeedWinget) {
+        if ($null -eq $script:WingetOk) {
+            if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+                Info '找不到 winget，嘗試註冊「應用程式安裝程式」…'
+                try { Add-AppxPackage -RegisterByFamilyName -MainPackage Microsoft.DesktopAppInstaller_8wekyb3d8bbwe } catch { }
+                $env:Path += ";$env:LOCALAPPDATA\Microsoft\WindowsApps"
+            }
+            $script:WingetOk = [bool](Get-Command winget -ErrorAction SilentlyContinue)
+            if ($script:WingetOk) {
+                Info "winget：$(& winget --version)"
+                & winget source update 2>&1 | Out-Null
+            } else {
+                Fail 'winget 無法使用。請到 Microsoft Store 更新「應用程式安裝程式」後再執行'
+                Start-Process 'ms-windows-store://pdp/?productid=9NBLGGH4NNS1'
+            }
+        }
+        return $script:WingetOk
+    }
+    return $true
+}
+
+# 執行 winget，把輸出逐行顯示在執行紀錄（濾掉進度條字元）
+function Invoke-Winget([string[]]$wargs) {
+    $global:LASTEXITCODE = 0
+    & winget @wargs 2>&1 | ForEach-Object {
+        $l = ("$_" -replace '[\x00-\x1F]', ' ').Trim()
+        if ($l.Length -gt 1 -and $l -notmatch '[█▒░■]' -and $l -notmatch '^[\-\\|/\s]+$') { Info "  $l" }
+    }
+    return $LASTEXITCODE
+}
+
+function Install-App($app) {
+    $exe = Get-FirstExisting $app.Paths
+    if ($exe) { Ok "$($app.Name) 已安裝，略過"; return }
+    if (-not (Test-InstallReady -NeedWinget)) { return }
+
+    Info "winget 安裝 $($app.Name) 中…"
+    $code = Invoke-Winget @('install', '--id', $app.Id, '-e', '--source', $app.Source, '--silent',
+                            '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity')
+    Start-Sleep -Seconds 3
+    $exe = Get-FirstExisting $app.Paths
+
+    # winget 失敗時（例如廠商更新了安裝檔、winget 清單還沒跟上造成「雜湊不符」），改從官方網站下載
+    if (-not $exe -and $app.FallbackUrl) {
+        Warn ("winget 安裝失敗（代碼 0x{0:X8}），改從官方網站下載最新版" -f $code)
+        try {
+            $file = Join-Path $TempDir $app.FallbackFile
+            Save-File $app.FallbackUrl $file
+            Info '安裝中…'
+            if ($file -like '*.msi') {
+                $p = Start-Process msiexec.exe -ArgumentList "/i `"$file`" /qn /norestart" -Wait -PassThru
+            } else {
+                $p = Start-Process -FilePath $file -ArgumentList $app.FallbackArgs -Wait -PassThru
+            }
+            Start-Sleep -Seconds 3
+            $exe = Get-FirstExisting $app.Paths
+            if (-not $exe) { Fail "$($app.Name) 官方安裝檔結束代碼 $($p.ExitCode)"; return }
+        } catch {
+            Fail "$($app.Name) 官方網站下載失敗：$($_.Exception.Message)"; return
+        }
+    }
+
+    if ($exe)            { Ok "$($app.Name) 安裝完成" }
+    elseif ($code -eq 0) { Warn "$($app.Name)：winget 回報成功，但找不到程式位置" }
+    else                 { Fail ("$($app.Name)：winget 代碼 0x{0:X8}" -f $code) }
+}
+
+function Install-Chrome   { Install-App $Apps.chrome }
+function Install-Line     { Install-App $Apps.line }
+function Install-Bandizip { Install-App $Apps.bandizip }
+function Install-Acrobat  { Install-App $Apps.acrobat }
+
+function Install-QuickSupport {
+    if (-not (Test-InstallReady)) { return }
+    try {
+        $tmp = Join-Path $TempDir 'TeamViewerQS_x64.exe'
+        Save-File $QsUrl $tmp
+        New-Item -ItemType Directory -Path $QsDir -Force | Out-Null
+        Copy-Item -LiteralPath $tmp -Destination $QsExe -Force -ErrorAction Stop
+        Ok "QuickSupport 已更新為最新版（$QsDir）"
+    } catch {
+        if (Test-Path $QsExe) { Warn "下載新版失敗，保留舊版：$($_.Exception.Message)" }
+        else { Fail $_.Exception.Message }
+    }
+}
+
+function Install-Office {
+    $c2r = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Office\ClickToRun\Configuration' -ErrorAction SilentlyContinue
+    $releaseIds = if ($c2r) { "$($c2r.ProductReleaseIds)" } else { '' }
+    if ($releaseIds -match 'Standard2019Volume' -and (Test-Path (Join-Path $OfficeRoot 'WINWORD.EXE'))) {
+        Ok 'Office 2019 標準版已安裝，略過'; return
+    }
+    if (-not (Test-InstallReady)) { return }
+
+    $odtDir = Join-Path $TempDir 'odt'
+    $odt    = Join-Path $odtDir 'setup.exe'
+    try {
+        Info '下載 Office 部署工具（ODT）'
+        Save-File $OdtUrl $odt
+    } catch { Fail $_.Exception.Message; return }
+
+    if ($releaseIds) {
+        Warn "這台電腦已經有其他版本的 Office：$releaseIds"
+        $yes = Ask -Title '這台電腦已經有其他版本的 Office' `
+                   -Text '不同版本的 Office 不能同時存在，必須先移除才能安裝 Office 2019 標準版。' `
+                   -Detail "偵測到：$releaseIds" -Yes '移除並安裝' -No '略過 Office'
+        if (-not $yes) { Warn '保留現有 Office，略過安裝'; return }
+        $removeXml = Join-Path $odtDir 'remove.xml'
+        @'
+<Configuration>
+  <Remove All="TRUE" />
+  <Display Level="Full" AcceptEULA="TRUE" />
+  <Property Name="FORCEAPPSHUTDOWN" Value="TRUE" />
+</Configuration>
+'@ | Set-Content -Path $removeXml -Encoding UTF8
+        Info '移除現有 Office 中（會出現 Office 視窗）…'
+        Start-Process -FilePath $odt -ArgumentList "/configure `"$removeXml`"" -Wait
+    }
+
+    $cfg = Join-Path $odtDir 'config.xml'
+    Copy-Item -LiteralPath (Join-Path $Root 'office\config.xml') -Destination $cfg -Force
+    Info '安裝 Office 中，會出現 Office 官方安裝視窗（約 10–30 分鐘，視網速而定）…'
+    $p = Start-Process -FilePath $odt -ArgumentList "/configure `"$cfg`"" -Wait -PassThru
+    if (Test-Path (Join-Path $OfficeRoot 'WINWORD.EXE')) {
+        Ok 'Office 2019 標準版安裝完成（尚未啟用）'
+        $script:NeedReboot = $true
+    } else {
+        Fail "Office 安裝失敗，ODT 結束代碼 $($p.ExitCode)"
+    }
+}

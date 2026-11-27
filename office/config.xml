@@ -1,0 +1,23 @@
+<!--
+  Office 2019 標準版（大量授權版）安裝設定
+  - 只裝 Word、Excel、PowerPoint、Outlook
+  - 64 位元、繁體中文
+  - 不啟用（之後自行輸入金鑰或用 KMS 啟用）
+  - Display Level="Full"：會顯示 Office 官方安裝視窗與進度條
+-->
+<Configuration>
+  <Add OfficeClientEdition="64" Channel="PerpetualVL2019">
+    <Product ID="Standard2019Volume">
+      <Language ID="zh-tw" />
+      <ExcludeApp ID="OneNote" />
+      <ExcludeApp ID="Publisher" />
+      <ExcludeApp ID="OneDrive" />
+      <ExcludeApp ID="Groove" />
+      <ExcludeApp ID="Lync" />
+      <ExcludeApp ID="Teams" />
+    </Product>
+  </Add>
+  <Updates Enabled="TRUE" Channel="PerpetualVL2019" />
+  <Property Name="FORCEAPPSHUTDOWN" Value="TRUE" />
+  <Display Level="Full" AcceptEULA="TRUE" />
+</Configuration>

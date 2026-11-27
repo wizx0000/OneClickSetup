@@ -1,0 +1,392 @@
+﻿<#
+  ② 系統設定：預設程式、停用開機啟動、工作列、整理桌面
+#>
+
+# ---------------- 預設程式 ----------------
+function Get-CapabilityMap([string]$appName, [string]$sub) {
+    # 從 RegisteredApplications 讀程式自己登記的關聯（ProgId 以程式實際登記的為準）
+    $map = @{}
+    $reg = Get-ItemProperty 'HKLM:\SOFTWARE\RegisteredApplications' -ErrorAction SilentlyContinue
+    if (-not $reg -or -not $reg.$appName) { return $map }
+    $props = Get-ItemProperty "HKLM:\$($reg.$appName)\$sub" -ErrorAction SilentlyContinue
+    if (-not $props) { return $map }
+    foreach ($p in $props.PSObject.Properties) { if ($p.Name -notlike 'PS*') { $map[$p.Name] = "$($p.Value)" } }
+    return $map
+}
+function Test-ProgId([string]$progId) { return (Test-Path "Registry::HKEY_CLASSES_ROOT\$progId") }
+
+function Set-DefaultApps {
+    $assoc = [ordered]@{}   # Identifier -> @(ProgId, ApplicationName)
+
+    $chromeUrl  = Get-CapabilityMap 'Google Chrome' 'URLAssociations'
+    $chromeFile = Get-CapabilityMap 'Google Chrome' 'FileAssociations'
+    foreach ($id in 'http', 'https') {
+        $pid_ = if ($chromeUrl[$id]) { $chromeUrl[$id] } else { 'ChromeHTML' }
+        if (Test-ProgId $pid_) { $assoc[$id] = @($pid_, 'Google Chrome') }
+    }
+    foreach ($id in '.htm', '.html', '.shtml', '.xht', '.xhtml', '.mhtml') {
+        $pid_ = if ($chromeFile[$id]) { $chromeFile[$id] } else { 'ChromeHTML' }
+        if (Test-ProgId $pid_) { $assoc[$id] = @($pid_, 'Google Chrome') }
+    }
+
+    $acro = Get-CapabilityMap 'Adobe Acrobat' 'FileAssociations'
+    foreach ($c in @($acro['.pdf'], 'Acrobat.Document.DC', 'AcroExch.Document.DC') | Where-Object { $_ }) {
+        if (Test-ProgId $c) { $assoc['.pdf'] = @($c, 'Adobe Acrobat'); break }
+    }
+
+    $bz = Get-CapabilityMap 'Bandizip' 'FileAssociations'
+    if ($bz.Count -eq 0) {
+        foreach ($e in '.zip', '.7z', '.rar', '.tar', '.gz', '.tgz', '.bz2', '.xz', '.alz', '.egg', '.zipx', '.cab') { $bz[$e] = "Bandizip$e" }
+    }
+    foreach ($e in ($bz.Keys | Sort-Object)) { if (Test-ProgId $bz[$e]) { $assoc[$e] = @($bz[$e], 'Bandizip') } }
+
+    if ($assoc.Count -eq 0) { Fail '找不到 Chrome、Acrobat Reader、Bandizip，無法設定預設程式'; return }
+
+    # 加入網域的電腦：設定檔要長期保留給原則使用；其他電腦用完就刪（放暫存資料夾）
+    $inDomain = (Get-CimInstance Win32_ComputerSystem).PartOfDomain
+    if ($inDomain) { New-Item -ItemType Directory -Path $DataDir -Force | Out-Null; $xmlPath = Join-Path $DataDir 'defaults.xml' }
+    else { $xmlPath = Join-Path $TempDir 'defaults.xml' }
+    $sb = New-Object System.Text.StringBuilder
+    [void]$sb.AppendLine('<?xml version="1.0" encoding="UTF-8"?>')
+    [void]$sb.AppendLine('<DefaultAssociations>')
+    foreach ($k in $assoc.Keys) {
+        [void]$sb.AppendLine(('  <Association Identifier="{0}" ProgId="{1}" ApplicationName="{2}" />' -f $k, $assoc[$k][0], $assoc[$k][1]))
+    }
+    [void]$sb.AppendLine('</DefaultAssociations>')
+    [IO.File]::WriteAllText($xmlPath, $sb.ToString(), $utf8)
+
+    if (-not $assoc.Contains('https')) { Warn '網頁：Chrome 沒裝好，略過' }
+    if (-not $assoc.Contains('.pdf'))  { Warn 'PDF：Acrobat Reader 沒裝好，略過' }
+    if (-not $assoc.Contains('.zip'))  { Warn '壓縮檔：Bandizip 沒裝好，略過' }
+
+    # 1. 之後在這台電腦新增的帳號：第一次登入時自動套用
+    & dism.exe /Online /Import-DefaultAppAssociations:"$xmlPath" | Out-Null
+    if ($LASTEXITCODE -eq 0) { Info '已設定：之後新增的帳號第一次登入時自動套用' }
+
+    # 2. 加入網域的電腦：用原則，每次登入都會套用（Windows 只對加入網域的電腦套用這個原則）
+    #    （這是 Windows 自己在登入時處理的設定，不是這個工具在背景執行）
+    $polKey = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System'
+    if ($inDomain) {
+        if (-not (Test-Path $polKey)) { New-Item -Path $polKey -Force | Out-Null }
+        Set-ItemProperty -Path $polKey -Name 'DefaultAssociationsConfiguration' -Value $xmlPath -Type String
+        Ok '已加入網域：設定原則，每次登入都會自動套用（重新登入後生效）'
+        $script:NeedReboot = $true
+        return
+    }
+    # 沒加入網域時原則無效，清掉舊版寫入的原則
+    Remove-ItemProperty -Path $polKey -Name 'DefaultAssociationsConfiguration' -ErrorAction SilentlyContinue
+
+    # 3. 目前的帳號：Windows 不允許程式直接修改預設程式，要使用者自己按一下
+    $isWin11 = [int](Get-CimInstance Win32_OperatingSystem).BuildNumber -ge 22000
+
+    # 3-1 網頁：打開 Chrome 的預設值頁面，最上方「設為預設值」一次改好全部網頁類型
+    $web = @(@('https', 'http', '.html') | Where-Object { $assoc.Contains($_) })
+    if ($web.Count -gt 0) {
+        $bad = @($web | Where-Object { -not (Test-DefaultApp $_ $assoc[$_][0]) })
+        if ($bad.Count -eq 0) { Ok '網頁 → Google Chrome（已經是預設）' }
+        else {
+            $how = if ($isWin11) { '在開啟的設定頁最上方，按「設為預設值」。' } else { '在「網頁瀏覽器」點目前的瀏覽器，改選 Google Chrome。' }
+            for ($try = 1; $try -le 2 -and $bad.Count -gt 0; $try++) {
+                if ($isWin11) { Start-Process ('ms-settings:defaultapps?registeredAppMachine=' + [uri]::EscapeDataString('Google Chrome')) }
+                else          { Start-Process 'ms-settings:defaultapps' }
+                Info '等待手動設定：網頁 → Google Chrome'
+                $yes = Ask -Title '設定預設瀏覽器：Google Chrome' `
+                           -Text "Windows 不允許程式自動修改預設瀏覽器，需要你按一下：`n$how" `
+                           -Detail '設定好之後按「已設定，檢查」，工具會馬上確認。' -Yes '已設定，檢查' -No '略過'
+                if (-not $yes) { break }
+                Start-Sleep -Seconds 1
+                $bad = @($web | Where-Object { -not (Test-DefaultApp $_ $assoc[$_][0]) })
+            }
+            Get-Process -Name SystemSettings -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+            if ($bad.Count -eq 0) { Ok '網頁 → Google Chrome' }
+            else { Warn ("網頁沒有設定成功（{0} 仍是 {1}）" -f ($bad -join '、'), (Get-CurrentProgId $bad[0])) }
+        }
+    }
+
+    # 3-2 PDF、壓縮檔：只針對「沒改好的副檔名」跳出 Windows 的「選擇開啟方式」視窗，選好按「一律」就完成，不用自己找
+    $exts = @(
+        @{ Ext = '.pdf'; App = 'Adobe Acrobat' },
+        @{ Ext = '.zip'; App = 'Bandizip' },
+        @{ Ext = '.7z';  App = 'Bandizip' },
+        @{ Ext = '.rar'; App = 'Bandizip' }
+    ) | Where-Object { $assoc.Contains($_.Ext) }
+    $bad = @($exts | Where-Object { -not (Test-DefaultApp $_.Ext $assoc[$_.Ext][0]) })
+    foreach ($x in $exts) { if ($bad.Ext -notcontains $x.Ext) { Ok "$($x.Ext) → $($x.App)（已經是預設）" } }
+    if ($bad.Count -eq 0) { return }
+
+    $list = ($bad | ForEach-Object { "・$($_.Ext)　選「$($_.App)」" }) -join "`n"
+    $alwaysWord = if ($isWin11) { '「一律」' } else { '勾選「一律使用此應用程式開啟」再按「確定」' }
+    $yes = Ask -Title "還有 $($bad.Count) 種檔案的預設程式要設定" `
+               -Text "接下來會一個一個跳出 Windows 的「選擇開啟方式」視窗，請照下面選好程式，再按 $alwaysWord：" `
+               -Detail $list -Yes '開始設定' -No '略過'
+    if (-not $yes) { Warn ('已略過：' + (($bad | ForEach-Object { $_.Ext }) -join '、')); return }
+
+    foreach ($x in $bad) {
+        Info "請在「選擇開啟方式」視窗選「$($x.App)」，再按 $alwaysWord（$($x.Ext)）"
+        Invoke-OpenWith $x.Ext
+        if (Test-DefaultApp $x.Ext $assoc[$x.Ext][0]) { Ok "$($x.Ext) → $($x.App)" }
+        else { Warn ("{0} 沒有設定成功（目前是 {1}）" -f $x.Ext, $(if ($c = Get-CurrentProgId $x.Ext) { $c } else { '未設定' })) }
+    }
+}
+
+# 跳出 Windows 的「選擇開啟方式」視窗（Windows 自己的程式，選「一律」會正式改掉預設值）
+# 用一個空的範例檔觸發；選好後程式會順便開啟範例檔，這裡自動把它關掉
+function Invoke-OpenWith([string]$ext) {
+    $dir = Join-Path $TempDir 'openwith'
+    New-Item -ItemType Directory -Path $dir -Force | Out-Null
+    $file = Join-Path $dir "範例$ext"
+    switch ($ext) {
+        '.zip'  { [IO.File]::WriteAllBytes($file, [byte[]](@(0x50, 0x4B, 0x05, 0x06) + (,0 * 18))) }
+        '.pdf'  { [IO.File]::WriteAllText($file, "%PDF-1.4`n%%EOF`n") }
+        default { [IO.File]::WriteAllBytes($file, [byte[]]@()) }
+    }
+    $since = Get-Date
+    Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\OpenWith.exe') -ArgumentList "`"$file`"" -Wait
+    # 有些 Windows 版本會把視窗交給另一個 OpenWith 程序，等到它關掉為止（最多 5 分鐘）
+    for ($i = 0; $i -lt 300 -and (Get-Process -Name OpenWith -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Seconds 1 }
+    Start-Sleep -Seconds 2
+    Get-Process -Name Bandizip, Acrobat, AcroRd32 -ErrorAction SilentlyContinue |
+        Where-Object { $_.StartTime -gt $since } | Stop-Process -Force -ErrorAction SilentlyContinue
+}
+
+# 目前使用者某個類型的預設程式（Windows 11 新版可能存在 UserChoiceLatest）
+function Get-CurrentProgId([string]$identifier) {
+    if ($identifier.StartsWith('.')) {
+        $base = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\$identifier"
+    } else {
+        $base = "HKCU:\Software\Microsoft\Windows\Shell\Associations\UrlAssociations\$identifier"
+    }
+    foreach ($k in "$base\UserChoiceLatest", "$base\UserChoiceLatest\ProgId", "$base\UserChoice") {
+        $v = (Get-ItemProperty -Path $k -Name ProgId -ErrorAction SilentlyContinue).ProgId
+        if ($v) { return $v }
+    }
+    return $null
+}
+
+# 使用者沒選過時（沒有 UserChoice），Windows 會用程式登記的預設值，也算成功
+function Test-DefaultApp([string]$identifier, [string]$expected) {
+    $cur = Get-CurrentProgId $identifier
+    if ($cur) { return ($cur -eq $expected) }
+    if ($identifier.StartsWith('.')) {
+        return ((Get-ItemProperty "Registry::HKEY_CLASSES_ROOT\$identifier" -ErrorAction SilentlyContinue).'(default)' -eq $expected)
+    }
+    return $false
+}
+
+# ---------------- 停用開機啟動 ----------------
+function Disable-StartupApps {
+    $names = @(& (Join-Path $Root 'tasks\disable-startup.ps1'))
+    if ($names.Count -gt 0) {
+        Ok ("已停用：{0}" -f ($names -join '、'))
+        Info '可在「工作管理員 → 開機啟動應用程式」重新啟用'
+    } else {
+        Ok '沒有需要停用的項目'
+    }
+}
+
+# ---------------- 電源設定 ----------------
+# 平衡；關閉顯示器 10 分鐘、睡眠永不（電池使用中 / 一般電源都一樣；桌機沒有電池也一併設定，不影響）
+function Get-PowerValue([string]$sub, [string]$setting) {
+    # 回傳 @(一般電源秒數, 電池秒數)；powercfg 輸出最後兩個 0x 數值依序是 AC、DC
+    $out = & powercfg.exe /query SCHEME_CURRENT $sub $setting 2>$null
+    $hex = @([regex]::Matches(($out -join "`n"), '0x[0-9a-fA-F]{8}') | ForEach-Object { [Convert]::ToInt32($_.Value, 16) })
+    if ($hex.Count -ge 2) { return @($hex[-2], $hex[-1]) }
+    return @($null, $null)
+}
+
+function Set-PowerPlan {
+    $balanced = '381b4222-f694-41f0-9685-ff5bb260df2e'
+    & powercfg.exe /setactive $balanced 2>$null
+    if ($LASTEXITCODE -eq 0) { Ok '電源計劃：平衡' }
+    else { Warn '這台電腦沒有「平衡」電源計劃，改用目前的電源計劃設定' }
+
+    & powercfg.exe /change monitor-timeout-ac 10
+    & powercfg.exe /change monitor-timeout-dc 10
+    & powercfg.exe /change standby-timeout-ac 0
+    & powercfg.exe /change standby-timeout-dc 0
+
+    # 讀回來確認
+    $mon   = Get-PowerValue 'SUB_VIDEO' 'VIDEOIDLE'
+    $sleep = Get-PowerValue 'SUB_SLEEP' 'STANDBYIDLE'
+    if ($mon[0] -eq 600 -and $mon[1] -eq 600) { Ok '關閉顯示器：10 分鐘（一般電源 / 電池）' }
+    else { Warn "關閉顯示器設定可能沒有成功（一般電源 $($mon[0]) 秒、電池 $($mon[1]) 秒）" }
+    if ($sleep[0] -eq 0 -and $sleep[1] -eq 0) { Ok '讓電腦睡眠：永不（一般電源 / 電池）' }
+    else { Warn "睡眠設定可能沒有成功（一般電源 $($sleep[0]) 秒、電池 $($sleep[1]) 秒）" }
+}
+
+# ---------------- 工作列 ----------------
+function Set-Taskbar {
+    $adv = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+    Set-Dword $adv 'ShowTaskViewButton' 0   # 工作檢視
+    Set-Dword $adv 'ShowCopilotButton' 0    # Copilot
+    Set-Dword $adv 'TaskbarMn' 0            # 聊天／Teams
+    try { Set-ItemProperty -Path $adv -Name 'TaskbarDa' -Value 0 -Type DWord -ErrorAction Stop }   # 小工具
+    catch { Warn '小工具按鈕無法用程式關閉，請到「設定 > 個人化 > 工作列」手動關閉' }
+    # 搜尋：如果被隱藏就改成顯示圖示，原本有顯示則維持原樣
+    $sk = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Search'
+    $mode = (Get-ItemProperty -Path $sk -Name SearchboxTaskbarMode -ErrorAction SilentlyContinue).SearchboxTaskbarMode
+    if ($mode -eq 0) { Set-Dword $sk 'SearchboxTaskbarMode' 1 }
+
+    # 取消釘選檔案總管與 Chrome 以外的所有應用程式
+    function Test-Keep($item) {
+        $id = [string]$item.Path
+        # Chrome 本體才保留；Google Chat 等 Chrome 網頁應用程式（_crx_）要取消釘選
+        return ($id -eq 'Microsoft.Windows.Explorer' -or $item.Name -eq 'Google Chrome' -or
+                $id -eq 'Chrome' -or ($id -match '^Chrome\.' -and $id -notmatch '_crx_'))
+    }
+    $pinDir = Join-Path $env:APPDATA 'Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar'
+    $hasExplorer = $false; $hasChrome = $false; $unpinned = 0
+    try {
+        $apps = (New-Object -ComObject Shell.Application).NameSpace('shell:::{4234d49b-0245-4df3-b780-3893943456e1}').Items()
+        foreach ($a in $apps) {
+            $verb = $a.Verbs() | Where-Object { ($_.Name -replace '&', '') -match '從工作列取消釘選|Unpin from taskbar' } | Select-Object -First 1
+            if (-not $verb) { continue }
+            if (Test-Keep $a) {
+                if ([string]$a.Path -eq 'Microsoft.Windows.Explorer') { $hasExplorer = $true } else { $hasChrome = $true }
+            } else {
+                try { $verb.DoIt(); $unpinned++ } catch { Warn "無法取消釘選：$($a.Name)" }
+            }
+        }
+    } catch { }
+    Ok "已取消釘選 $unpinned 個應用程式"
+    # 檔案總管沒有「取消釘選」選項可偵測，改看工作列捷徑
+    if (Test-Path -LiteralPath (Join-Path $pinDir 'File Explorer.lnk')) { $hasExplorer = $true }
+    if (Test-Path -LiteralPath (Join-Path $pinDir '檔案總管.lnk')) { $hasExplorer = $true }
+
+    # 檔案總管或 Chrome 沒有釘選時，用版面配置檔補上
+    if (-not ($hasExplorer -and $hasChrome)) {
+        $chromeLnk = @(
+            "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Google Chrome.lnk",
+            "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Google Chrome.lnk"
+        ) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+        $chromeXml = ''
+        if ($chromeLnk) { $chromeXml = "        <taskbar:DesktopApp DesktopApplicationLinkPath=`"$chromeLnk`" />" }
+        else { Warn '這台電腦找不到 Google Chrome，無法釘選' }
+        $xml = @"
+<?xml version="1.0" encoding="utf-8"?>
+<LayoutModificationTemplate xmlns="http://schemas.microsoft.com/Start/2014/LayoutModification" xmlns:defaultlayout="http://schemas.microsoft.com/Start/2014/FullDefaultLayout" xmlns:start="http://schemas.microsoft.com/Start/2014/StartLayout" xmlns:taskbar="http://schemas.microsoft.com/Start/2014/TaskbarLayout" Version="1">
+  <CustomTaskbarLayoutCollection PinListPlacement="Replace">
+    <defaultlayout:TaskbarLayout>
+      <taskbar:TaskbarPinList>
+        <taskbar:DesktopApp DesktopApplicationID="Microsoft.Windows.Explorer" />
+$chromeXml
+      </taskbar:TaskbarPinList>
+    </defaultlayout:TaskbarLayout>
+  </CustomTaskbarLayoutCollection>
+</LayoutModificationTemplate>
+"@
+        $shellDir = Join-Path $env:LOCALAPPDATA 'Microsoft\Windows\Shell'
+        if (-not (Test-Path -LiteralPath $shellDir)) { New-Item -ItemType Directory -Path $shellDir -Force | Out-Null }
+        [IO.File]::WriteAllText((Join-Path $shellDir 'LayoutModification.xml'), $xml, $utf8)
+        # 清掉目前的釘選紀錄，讓檔案總管重新啟動時套用上面的版面配置
+        Remove-Item -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Taskband' -Recurse -Force -ErrorAction SilentlyContinue
+        Get-ChildItem -LiteralPath $pinDir -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'desktop.ini' } |
+            Remove-Item -Force -ErrorAction SilentlyContinue
+        Ok '工作列釘選重設為：檔案總管、Google Chrome（檔案總管重新啟動後生效）'
+    } else {
+        Ok '檔案總管、Google Chrome 已在工作列上'
+    }
+}
+
+# ---------------- 工作列靠左 ----------------
+function Set-TaskbarLeft {
+    $build = [int](Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').CurrentBuildNumber
+    if ($build -lt 22000) { Ok 'Windows 10 的工作列本來就靠左，不需要設定'; return }
+    $adv = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+    Set-Dword $adv 'TaskbarAl' 0     # 0 = 靠左，1 = 置中
+    if ((Get-ItemProperty -Path $adv -Name TaskbarAl -ErrorAction SilentlyContinue).TaskbarAl -eq 0) {
+        Ok '工作列圖示對齊：靠左（檔案總管重新啟動後生效）'
+    } else {
+        Fail '工作列對齊設定沒有寫入成功'
+    }
+}
+
+# ---------------- 重新啟動檔案總管（清除或工作列設定後） ----------------
+function Restart-ExplorerShell {
+    if ($script:RanExplorerReset) { Reset-QuickAccess }   # 再確認一次快速存取恢復預設
+    else { Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue }
+    Start-Sleep -Seconds 1
+    Wait-Explorer
+    Ok '檔案總管已重新啟動'
+}
+
+# ---------------- 整理桌面 ----------------
+function Get-ExistingShortcut([string]$name, [string]$target) {
+    $shell = New-Object -ComObject WScript.Shell
+    foreach ($desk in @($PublicDesk, $UserDesk)) {
+        if (-not (Test-Path $desk)) { continue }
+        if (Test-Path -LiteralPath (Join-Path $desk "$name.lnk")) { return $true }
+        foreach ($lnk in Get-ChildItem -LiteralPath $desk -Filter '*.lnk' -ErrorAction SilentlyContinue) {
+            try { if ($shell.CreateShortcut($lnk.FullName).TargetPath -ieq $target) { return $true } } catch { }
+        }
+    }
+    return $false
+}
+
+function New-DesktopShortcut([string]$name, [string]$target, [string]$desktop) {
+    if (-not $target -or -not (Test-Path -LiteralPath $target)) { Info "$name 沒有安裝，略過捷徑"; return }
+    if (Get-ExistingShortcut $name $target) { return }
+    $shell = New-Object -ComObject WScript.Shell
+    $lnk = $shell.CreateShortcut((Join-Path $desktop "$name.lnk"))
+    $lnk.TargetPath       = $target
+    $lnk.WorkingDirectory = Split-Path $target -Parent
+    $lnk.IconLocation     = "$target,0"
+    $lnk.Save()
+    Ok "建立捷徑：$name"
+}
+
+function Set-Desktop {
+    # 1. 建立需要的捷徑（PowerPoint、Outlook 不放桌面）
+    New-DesktopShortcut 'Google Chrome' (Get-FirstExisting $Apps.chrome.Paths) $PublicDesk
+    New-DesktopShortcut 'LINE'          (Get-FirstExisting $Apps.line.Paths) $UserDesk     # LINE 裝在使用者底下
+    New-DesktopShortcut 'Word'          (Join-Path $OfficeRoot 'WINWORD.EXE') $PublicDesk
+    New-DesktopShortcut 'Excel'         (Join-Path $OfficeRoot 'EXCEL.EXE') $PublicDesk
+    New-DesktopShortcut 'Adobe Acrobat' (Get-FirstExisting $Apps.acrobat.Paths) $PublicDesk
+    New-DesktopShortcut 'TeamViewer QuickSupport' $QsExe $PublicDesk
+    New-DesktopShortcut 'Bandizip'      (Get-FirstExisting $Apps.bandizip.Paths) $PublicDesk
+
+    # 2. Edge 更新時不要再自動在桌面建立捷徑
+    try {
+        $edgeKey = 'HKLM:\SOFTWARE\Policies\Microsoft\EdgeUpdate'
+        if (-not (Test-Path $edgeKey)) { New-Item -Path $edgeKey -Force | Out-Null }
+        Set-ItemProperty -Path $edgeKey -Name 'CreateDesktopShortcutDefault' -Value 0 -Type DWord
+    } catch { }
+    Set-Dword 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes' 'ThemeChangesDesktopIcons' 1
+
+    # 3. 不在清單裡的「捷徑」丟到資源回收筒；檔案、資料夾一律不動；指向這個工具的捷徑保留
+    $keep = '^(chrome|linelauncher|line|winword|excel|acrobat|acrord32|bandizip|teamviewerqs.*)\.exe$'
+    Add-Type -AssemblyName Microsoft.VisualBasic
+    $wsh = New-Object -ComObject WScript.Shell
+    $removed = @()
+    foreach ($desk in @($PublicDesk, $UserDesk) | Select-Object -Unique) {
+        foreach ($f in Get-ChildItem -LiteralPath $desk -File -Force -ErrorAction SilentlyContinue |
+                       Where-Object { $_.Extension -in '.lnk', '.url' }) {
+            $target = ''
+            if ($f.Extension -eq '.lnk') { try { $target = $wsh.CreateShortcut($f.FullName).TargetPath } catch { } }
+            if ($target) {
+                if ([IO.Path]::GetFileName($target) -match $keep) { continue }
+                if ($target.StartsWith($Root, [StringComparison]::OrdinalIgnoreCase)) { continue }   # 不刪到自己
+                if ([IO.Path]::GetFileName($target) -like '*一鍵安裝與設定*') { continue }            # 指向啟動器的捷徑也保留
+            }
+            try {
+                [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($f.FullName, 'OnlyErrorDialogs', 'SendToRecycleBin')
+                $removed += $f.BaseName
+            } catch { Warn "無法移除捷徑：$($f.Name)" }
+        }
+    }
+    if ($removed.Count -gt 0) { Ok ("其他捷徑已丟到資源回收筒：{0}" -f ($removed -join '、')) }
+
+    # 4. 排列圖示：桌面操作要用一般使用者權限，透過暫時的排程工作執行一次，做完立刻刪除
+    try {
+        Info '排列桌面圖示中…'
+        $arrange = Join-Path $Root 'tasks\arrange-desktop.ps1'
+        $conhost = Join-Path $env:SystemRoot 'System32\conhost.exe'
+        Invoke-AsUser $conhost "--headless `"powershell.exe`" -NoProfile -STA -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$arrange`"" -Wait -TimeoutSec 90
+        $logFile = Join-Path $TempDir 'arrange-desktop.log'
+        $last = if (Test-Path $logFile) { Get-Content $logFile -Encoding UTF8 -Tail 3 } else { @() }
+        foreach ($l in $last) { if ($l -match '找不到|無法|注意') { Warn ($l -replace '^\S+ \S+ ', '') } }
+        Ok '桌面已排列：資源回收筒、本機、控制台、Chrome、LINE、Word、Excel、Acrobat、TeamViewer、Bandizip'
+    } catch {
+        Fail "排列桌面圖示失敗：$($_.Exception.Message)"
+    }
+}

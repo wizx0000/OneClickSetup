@@ -1,0 +1,84 @@
+﻿<#
+  功能清單：主視窗用來產生開關，背景執行時用來決定要呼叫哪個函式。
+  Order   ：實際執行順序（安裝 → 清除 → 設定 → 重新啟動檔案總管 → 整理桌面）
+  Presets ：情境卡會開啟哪些項目（new = 新電腦安裝，handover = 交機清除）
+  UserData：會動到「目前登入使用者」的資料；用別人的管理員帳號執行時會停用
+  Explorer：執行後需要重新啟動檔案總管
+  Icon    ：Segoe Fluent Icons / Segoe MDL2 Assets 圖示代碼
+  Sub     ：顯示在名稱下方的簡短說明；Tip：滑鼠停留時的完整說明
+  Est     ：預估分鐘數（顯示在底部）
+#>
+
+$Catalog = @(
+    # ---------------- ① 安裝軟體 ----------------
+    @{ Id = 'office';     Cat = 1; Order = 10; Func = 'Install-Office';         Presets = 'new'; Icon = 0xE8A5; Est = 20
+       Label = 'Office 2019 標準版';      Sub = 'Word、Excel、PowerPoint、Outlook・64 位元・不啟用'
+       Tip = '會出現 Office 官方安裝視窗。已有其他版本的 Office 時會先詢問是否移除。' },
+    @{ Id = 'chrome';     Cat = 1; Order = 11; Func = 'Install-Chrome';         Presets = 'new'; Icon = 0xE774; Est = 2
+       Label = 'Google Chrome';           Sub = '最新版・winget 失敗時改從 Google 官網下載'
+       Tip = 'winget 安裝，失敗時改從 Google 官網下載企業版。' },
+    @{ Id = 'line';       Cat = 1; Order = 12; Func = 'Install-Line';           Presets = 'new'; Icon = 0xE8BD; Est = 2; UserData = $true
+       Label = 'LINE';                    Sub = '安裝在目前登入的使用者'
+       Tip = '從 Microsoft Store 來源安裝。' },
+    @{ Id = 'bandizip';   Cat = 1; Order = 13; Func = 'Install-Bandizip';       Presets = 'new'; Icon = 0xE7B8; Est = 1
+       Label = 'Bandizip';                Sub = '壓縮軟體・winget 失敗時改從官網下載'
+       Tip = 'winget 安裝，失敗時改從 Bandisoft 官網下載。' },
+    @{ Id = 'acrobat';    Cat = 1; Order = 14; Func = 'Install-Acrobat';        Presets = 'new'; Icon = 0xE7C3; Est = 3
+       Label = 'Adobe Acrobat Reader';    Sub = 'PDF 閱讀器・64 位元'
+       Tip = 'winget 安裝。' },
+    @{ Id = 'quicksupport'; Cat = 1; Order = 15; Func = 'Install-QuickSupport'; Presets = 'new'; Icon = 0xE7F4; Est = 1
+       Label = 'TeamViewer QuickSupport'; Sub = '遠端協助・每次下載官方最新版'
+       Tip = '放在 C:\Program Files\TeamViewer QuickSupport。' },
+
+    # ---------------- ③ 清除與重設（先清除，再做設定） ----------------
+    @{ Id = 'browserprofiles'; Cat = 3; Order = 30; Func = 'Clear-BrowserProfiles'; Presets = 'handover'; Icon = 0xE77B; Est = 1; UserData = $true
+       Label = '瀏覽器多餘設定檔';        Sub = 'Chrome / Edge 只保留預設設定檔'
+       Tip = '其他設定檔全部刪除。會強制關閉瀏覽器。' },
+    @{ Id = 'browserdata'; Cat = 3; Order = 31; Func = 'Clear-BrowserData';      Presets = 'handover'; Icon = 0xE774; Est = 1; UserData = $true
+       Label = '瀏覽紀錄、Cookie、快取';   Sub = '不動密碼、書籤、擴充功能'
+       Tip = 'Chrome / Edge 刪除瀏覽紀錄、Cookie、快取、下載紀錄、自動填入、網站設定。' },
+    @{ Id = 'search';      Cat = 3; Order = 32; Func = 'Clear-SearchHistory';    Presets = 'handover'; Icon = 0xE721; Est = 1; UserData = $true
+       Label = '搜尋紀錄';                Sub = '關閉並清除 Windows 裝置搜尋歷程記錄'
+       Tip = '關閉並清除 Windows 裝置搜尋歷程記錄。' },
+    @{ Id = 'startmenu';   Cat = 3; Order = 33; Func = 'Reset-StartMenu';        Presets = 'handover'; Icon = 0xE8FC; Est = 1; UserData = $true
+       Label = '開始功能表重設';          Sub = '釘選恢復預設・不顯示最近新增的應用程式'
+       Tip = '關閉「顯示最近新增的應用程式」，已釘選恢復成預設。' },
+    @{ Id = 'explorer';    Cat = 3; Order = 34; Func = 'Reset-ExplorerHistory';  Presets = 'handover'; Icon = 0xE8B7; Est = 1; UserData = $true; Explorer = $true
+       Label = '檔案總管、快速存取重設';   Sub = '最近使用的檔案、歷程記錄、資料夾選項'
+       Tip = '資料夾選項還原預設、清除最近使用的檔案與歷程記錄、快速存取恢復預設釘選。' },
+    @{ Id = 'network';     Cat = 3; Order = 35; Func = 'Clear-NetworkDrives';    Presets = 'handover'; Icon = 0xE8CE; Est = 1; UserData = $true
+       Label = '網路位置、網路磁碟機';     Sub = '刪除網路位置・中斷網路磁碟機'
+       Tip = '刪除「本機」底下的網路位置，中斷所有網路磁碟機。' },
+    @{ Id = 'downloads';   Cat = 3; Order = 36; Func = 'Move-DownloadsToRecycle'; Presets = 'handover'; Icon = 0xE896; Est = 1; UserData = $true
+       Label = '下載資料夾';              Sub = '內容全部移到資源回收筒'
+       Tip = '「下載」資料夾內容全部移到資源回收筒。' },
+    @{ Id = 'recyclebin';  Cat = 3; Order = 37; Func = 'Clear-RecycleBinAll';    Presets = 'handover'; Icon = 0xE74D; Est = 1; UserData = $true
+       Label = '清空資源回收筒';          Sub = '無法復原'
+       Tip = '清空資源回收筒，無法復原。' },
+
+    # ---------------- ② 系統設定 ----------------
+    @{ Id = 'defaults';    Cat = 2; Order = 50; Func = 'Set-DefaultApps';        Presets = 'new'; Icon = 0xE7AC; Est = 1
+       Label = '預設程式';                Sub = '網頁 Chrome・PDF Acrobat・壓縮檔 Bandizip'
+       Tip = 'Windows 不允許程式直接改，會自動打開設定頁，你只要按「設為預設值」，工具會立刻檢查。' },
+    @{ Id = 'power';       Cat = 2; Order = 51; Func = 'Set-PowerPlan';          Presets = 'new'; Icon = 0xE7E8; Est = 1
+       Label = '電源設定';                Sub = '平衡・關閉顯示器 10 分鐘・睡眠永不'
+       Tip = '電池與一般電源都一樣，桌機也一併設定。' },
+    @{ Id = 'startup';     Cat = 2; Order = 52; Func = 'Disable-StartupApps';    Presets = 'new'; Icon = 0xE768; Est = 1
+       Label = '停用開機啟動';            Sub = '只保留防毒・可在工作管理員重新啟用'
+       Tip = '跟工作管理員的「停用」一樣，可以再重新啟用。' },
+    @{ Id = 'taskbar';     Cat = 2; Order = 53; Func = 'Set-Taskbar';            Presets = 'new,handover'; Icon = 0xE8A9; Est = 1; UserData = $true; Explorer = $true
+       Label = '工作列整理';              Sub = '只保留開始、搜尋、檔案總管、Chrome'
+       Tip = '只保留開始、搜尋、檔案總管、Google Chrome。' },
+    @{ Id = 'taskbarleft'; Cat = 2; Order = 54; Func = 'Set-TaskbarLeft';        Presets = 'new,handover'; Icon = 0xE8E4; Est = 1; UserData = $true; Explorer = $true
+       Label = '工作列靠左';              Sub = '工作列圖示對齊：靠左（Windows 11）'
+       Tip = '等同「設定 > 個人化 > 工作列 > 工作列行為 > 工作列對齊」選「靠左」。Windows 10 本來就靠左，會自動略過。' },
+    @{ Id = 'desktop';     Cat = 2; Order = 90; Func = 'Set-Desktop';            Presets = 'new,handover'; Icon = 0xE7F8; Est = 1; UserData = $true
+       Label = '整理桌面';                Sub = '固定順序排列・其他捷徑丟到資源回收筒'
+       Tip = '資源回收筒、本機、控制台、Chrome、LINE、Word、Excel、Acrobat、TeamViewer、Bandizip。檔案和資料夾不動。' }
+)
+
+$CatalogCategories = @{
+    1 = '安裝軟體'
+    2 = '系統設定'
+    3 = '清除與重設'
+}
