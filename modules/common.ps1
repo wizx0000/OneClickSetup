@@ -140,9 +140,13 @@ function Remove-Leftovers {
     Remove-Item -LiteralPath $TempDir -Recurse -Force -ErrorAction SilentlyContinue
     # 舊版放在 ProgramData 的腳本；只有「加入網域的電腦」的預設程式原則需要保留 defaults.xml
     if (Test-Path $DataDir) {
-        $pol = (Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' -Name DefaultAssociationsConfiguration -ErrorAction SilentlyContinue).DefaultAssociationsConfiguration
+        # 保留原則正在使用的設定檔：預設程式（加入網域的電腦）、開始功能表釘選
+        $keep = @(
+            (Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' -Name DefaultAssociationsConfiguration -ErrorAction SilentlyContinue).DefaultAssociationsConfiguration,
+            (Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Explorer' -Name ConfigureStartPinsJSON -ErrorAction SilentlyContinue).ConfigureStartPinsJSON
+        ) | Where-Object { $_ } | ForEach-Object { [Environment]::ExpandEnvironmentVariables($_) }
         Get-ChildItem -LiteralPath $DataDir -Force -ErrorAction SilentlyContinue |
-            Where-Object { -not ($pol -and $_.FullName -ieq $pol) } |
+            Where-Object { $keep -notcontains $_.FullName } |
             Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
         if (-not (Get-ChildItem -LiteralPath $DataDir -Force -ErrorAction SilentlyContinue)) {
             Remove-Item -LiteralPath $DataDir -Force -ErrorAction SilentlyContinue

@@ -38,11 +38,11 @@ $Catalog = @(
        Label = '瀏覽紀錄、Cookie、快取';   Sub = '不動密碼、書籤、擴充功能'
        Tip = 'Chrome / Edge 刪除瀏覽紀錄、Cookie、快取、下載紀錄、自動填入、網站設定。' },
     @{ Id = 'search';      Cat = 3; Order = 32; Func = 'Clear-SearchHistory';    Presets = 'handover'; Icon = 0xE721; Est = 1; UserData = $true
-       Label = '搜尋紀錄';                Sub = '關閉並清除 Windows 裝置搜尋歷程記錄'
-       Tip = '關閉並清除 Windows 裝置搜尋歷程記錄。' },
+       Label = '搜尋紀錄';                Sub = '清除裝置搜尋歷程記錄（功能維持開啟）'
+       Tip = '只清除已存的搜尋紀錄，「搜尋歷程記錄」設定維持開啟。' },
     @{ Id = 'startmenu';   Cat = 3; Order = 33; Func = 'Reset-StartMenu';        Presets = 'handover'; Icon = 0xE8FC; Est = 1; UserData = $true
-       Label = '開始功能表重設';          Sub = '釘選恢復預設・不顯示最近新增的應用程式'
-       Tip = '關閉「顯示最近新增的應用程式」，已釘選恢復成預設。' },
+       Label = '開始功能表重設';          Sub = '釘選改成 Office 全套＋常用工具・清空建議檔案'
+       Tip = '釘選：Edge、Word、Excel、PowerPoint、Outlook、檔案總管、設定、Microsoft Store、相片、小算盤、時鐘、記事本、小畫家、剪取工具（Windows 11 24H2 以上，只套用一次，之後可自己調整）。「顯示最近新增的應用程式」與建議設定維持不變。' },
     @{ Id = 'explorer';    Cat = 3; Order = 34; Func = 'Reset-ExplorerHistory';  Presets = 'handover'; Icon = 0xE8B7; Est = 1; UserData = $true; Explorer = $true
        Label = '檔案總管、快速存取重設';   Sub = '最近使用的檔案、歷程記錄、資料夾選項'
        Tip = '資料夾選項還原預設、清除最近使用的檔案與歷程記錄、快速存取恢復預設釘選。' },

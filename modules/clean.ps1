@@ -17,9 +17,8 @@ $Browsers = @(
 
 # ---------------- 搜尋紀錄 ----------------
 function Clear-SearchHistory {
-    # 關閉「搜尋歷程記錄」，之後不再記錄
-    Set-Dword 'HKCU:\Software\Microsoft\Windows\CurrentVersion\SearchSettings' 'IsDeviceSearchHistoryEnabled' 0
-    Ok '搜尋歷程記錄已關閉'
+    # 「搜尋歷程記錄」功能維持開啟，只清除已存的紀錄
+    Set-Dword 'HKCU:\Software\Microsoft\Windows\CurrentVersion\SearchSettings' 'IsDeviceSearchHistoryEnabled' 1
 
     # 清除已存的紀錄：舊版存在 DeviceSearchCache，新版 Win11 存在搜尋介面的內建網頁資料（EBWebView）
     $targets = @()
@@ -43,11 +42,52 @@ function Clear-SearchHistory {
 }
 
 # ---------------- 開始功能表 ----------------
-function Reset-StartMenu {
-    Set-Dword 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Start' 'ShowRecentList' 0
-    Ok '已關閉「顯示最近新增的應用程式」'
+# 公司版的開始功能表釘選：Office 全套 + Windows 常用工具（兩排）
+$StartPins = @(
+    @{ desktopAppLink = '%ALLUSERSPROFILE%\Microsoft\Windows\Start Menu\Programs\Microsoft Edge.lnk' },
+    @{ desktopAppId   = 'Microsoft.Office.WINWORD.EXE.15' },
+    @{ desktopAppId   = 'Microsoft.Office.EXCEL.EXE.15' },
+    @{ desktopAppId   = 'Microsoft.Office.POWERPNT.EXE.15' },
+    @{ desktopAppId   = 'Microsoft.Office.OUTLOOK.EXE.15' },
+    @{ desktopAppId   = 'Microsoft.Windows.Explorer' },
+    @{ packagedAppId  = 'windows.immersivecontrolpanel_cw5n1h2txyewy!microsoft.windows.immersivecontrolpanel' },
+    @{ packagedAppId  = 'Microsoft.WindowsStore_8wekyb3d8bbwe!App' },
+    @{ packagedAppId  = 'Microsoft.Windows.Photos_8wekyb3d8bbwe!App' },
+    @{ packagedAppId  = 'Microsoft.WindowsCalculator_8wekyb3d8bbwe!App' },
+    @{ packagedAppId  = 'Microsoft.WindowsAlarms_8wekyb3d8bbwe!App' },
+    @{ packagedAppId  = 'Microsoft.WindowsNotepad_8wekyb3d8bbwe!App' },
+    @{ packagedAppId  = 'Microsoft.Paint_8wekyb3d8bbwe!App' },
+    @{ packagedAppId  = 'Microsoft.ScreenSketch_8wekyb3d8bbwe!App' }
+)
 
-    # 「開始」的已釘選恢復成預設：刪除釘選紀錄檔，「開始」重新啟動時會自動重建預設釘選
+function Reset-StartMenu {
+    # 「顯示最近新增的應用程式」、「顯示提示與建議」維持原本設定，不動
+
+    # 「在開始顯示建議的檔案、最近使用的檔案、捷徑清單」：關閉再開啟，清空目前顯示的建議檔案
+    $adv = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+    Set-Dword $adv 'Start_TrackDocs' 0
+    Stop-Process -Name StartMenuExperienceHost -Force -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds 2
+    Set-Dword $adv 'Start_TrackDocs' 1
+    Ok '已清空「開始」的建議檔案（設定維持開啟）'
+
+    # 釘選改成公司版（Windows 11 24H2 以上，用微軟的「開始功能表釘選」原則，只套用一次，之後可以自己調整）
+    $build = [int](Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').CurrentBuildNumber
+    if ($build -ge 26100) {
+        New-Item -ItemType Directory -Path $DataDir -Force | Out-Null
+        $json = Join-Path $DataDir 'start-pins.json'
+        $obj = [ordered]@{ applyOnce = $true; pinnedList = @($StartPins) }
+        [IO.File]::WriteAllText($json, ($obj | ConvertTo-Json -Depth 5 -Compress), $utf8)
+        $pol = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Explorer'
+        if (-not (Test-Path $pol)) { New-Item -Path $pol -Force | Out-Null }
+        Set-ItemProperty -Path $pol -Name 'ConfigureStartPins' -Value 1 -Type DWord
+        New-ItemProperty -Path $pol -Name 'ConfigureStartPinsJSON' -Value $json -PropertyType ExpandString -Force | Out-Null
+        Info '釘選：Edge、Word、Excel、PowerPoint、Outlook、檔案總管、設定、Microsoft Store、相片、小算盤、時鐘、記事本、小畫家、剪取工具'
+    } else {
+        Info '這台 Windows 版本不支援自訂釘選，改恢復成 Windows 預設釘選'
+    }
+
+    # 刪除釘選紀錄檔，「開始」重新啟動時會重建釘選（有上面的設定就用公司版，沒有就用 Windows 預設）
     $startDir = Join-Path $env:LOCALAPPDATA 'Packages\Microsoft.Windows.StartMenuExperienceHost_cw5n1h2txyewy\LocalState'
     $files = @('start.bin', 'start2.bin', 'start3.bin') | ForEach-Object { Join-Path $startDir $_ }
     for ($i = 0; $i -lt 3; $i++) {
@@ -56,7 +96,8 @@ function Reset-StartMenu {
         foreach ($sf in $files) { Remove-Item -LiteralPath $sf -Force -ErrorAction SilentlyContinue }
         if (-not ($files | Where-Object { Test-Path -LiteralPath $_ })) { break }
     }
-    if ($files | Where-Object { Test-Path -LiteralPath $_ }) { Warn '「開始」釘選紀錄檔被占用，未能恢復預設' }
+    if ($files | Where-Object { Test-Path -LiteralPath $_ }) { Warn '「開始」釘選紀錄檔被占用，未能重設釘選' }
+    elseif ($build -ge 26100) { Ok '「開始」釘選已重設為公司版（如果沒有馬上變，登出再登入一次就會套用）' }
     else { Ok '「開始」已釘選已恢復成預設' }
 }
 
