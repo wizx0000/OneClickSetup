@@ -4,8 +4,9 @@
 
 $OdtUrl = 'https://officecdn.microsoft.com/pr/wsus/setup.exe'
 $QsUrl  = 'https://download.teamviewer.com/download/TeamViewerQS_x64.exe'
-$QsDir  = Join-Path $env:ProgramFiles 'TeamViewer QuickSupport'
-$QsExe  = Join-Path $QsDir 'TeamViewerQS_x64.exe'
+# QuickSupport 是單一程式，直接放在公用桌面（每個帳號的桌面都看得到），不另外建捷徑
+$QsExe    = Join-Path $PublicDesk 'TeamViewerQS_x64.exe'
+$OldQsDir = Join-Path $env:ProgramFiles 'TeamViewer QuickSupport'    # v1.1.0 以前放的位置
 
 $Apps = @{
     chrome = @{ Name = 'Google Chrome'; Id = 'Google.Chrome'; Source = 'winget'
@@ -119,9 +120,24 @@ function Install-QuickSupport {
     try {
         $tmp = Join-Path $TempDir 'TeamViewerQS_x64.exe'
         Save-File $QsUrl $tmp
-        New-Item -ItemType Directory -Path $QsDir -Force | Out-Null
+        Get-Process -Name 'TeamViewerQS*' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue   # 正在執行時無法覆蓋
         Copy-Item -LiteralPath $tmp -Destination $QsExe -Force -ErrorAction Stop
-        Ok "QuickSupport 已更新為最新版（$QsDir）"
+        Ok '已下載最新版 QuickSupport 到桌面'
+
+        # 清掉舊版放的位置和指向它的捷徑，避免桌面上出現兩個
+        $wsh = New-Object -ComObject WScript.Shell
+        foreach ($desk in @($PublicDesk, $UserDesk) | Select-Object -Unique) {
+            foreach ($lnk in Get-ChildItem -LiteralPath $desk -Filter '*.lnk' -Force -ErrorAction SilentlyContinue) {
+                try { $t = $wsh.CreateShortcut($lnk.FullName).TargetPath } catch { $t = '' }
+                if ($t -and $t.StartsWith($OldQsDir, [StringComparison]::OrdinalIgnoreCase)) {
+                    Remove-Item -LiteralPath $lnk.FullName -Force -ErrorAction SilentlyContinue
+                }
+            }
+        }
+        if (Test-Path -LiteralPath $OldQsDir) {
+            Remove-Item -LiteralPath $OldQsDir -Recurse -Force -ErrorAction SilentlyContinue
+            Info '已移除舊版放在 Program Files 的 QuickSupport 和它的捷徑'
+        }
     } catch {
         if (Test-Path $QsExe) { Warn "下載新版失敗，保留舊版：$($_.Exception.Message)" }
         else { Fail $_.Exception.Message }

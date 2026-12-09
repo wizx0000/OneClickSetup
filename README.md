@@ -51,7 +51,7 @@
 | LINE | winget（Microsoft Store 來源），裝在目前使用者底下 |
 | Bandizip | winget，失敗時改從 Bandisoft 官網下載 |
 | Adobe Acrobat Reader | winget（64 位元） |
-| TeamViewer QuickSupport | 直接下載官方最新版到 `C:\Program Files\TeamViewer QuickSupport` |
+| TeamViewer QuickSupport | 單一程式，直接下載官方最新版到**公用桌面**（`C:\Users\Public\Desktop\TeamViewerQS_x64.exe`）。舊版放在 Program Files 的會自動移除 |
 
 ### ② 系統設定
 | 項目 | 說明 |

@@ -342,7 +342,7 @@ function Set-Desktop {
     New-DesktopShortcut 'Word'          (Join-Path $OfficeRoot 'WINWORD.EXE') $PublicDesk
     New-DesktopShortcut 'Excel'         (Join-Path $OfficeRoot 'EXCEL.EXE') $PublicDesk
     New-DesktopShortcut 'Adobe Acrobat' (Get-FirstExisting $Apps.acrobat.Paths) $PublicDesk
-    New-DesktopShortcut 'TeamViewer QuickSupport' $QsExe $PublicDesk
+    # TeamViewer QuickSupport 本身就放在公用桌面，不另外建捷徑
     New-DesktopShortcut 'Bandizip'      (Get-FirstExisting $Apps.bandizip.Paths) $PublicDesk
 
     # 2. Edge 更新時不要再自動在桌面建立捷徑

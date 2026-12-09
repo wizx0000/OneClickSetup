@@ -184,7 +184,7 @@ $Order = @(
     @{ Name = 'Word';       Pattern = '^target:winword\.exe$' },
     @{ Name = 'Excel';      Pattern = '^target:excel\.exe$' },
     @{ Name = 'Acrobat';    Pattern = '^target:(acrobat|acrord32)\.exe$' },
-    @{ Name = 'TeamViewer'; Pattern = '^target:teamviewerqs.*\.exe$' },
+    @{ Name = 'TeamViewer'; Pattern = '^target:teamviewerqs.*\.exe$|\\teamviewerqs[^\\]*\.exe$' },   # 捷徑，或直接放在桌面的程式
     @{ Name = 'Bandizip';   Pattern = '^target:bandizip\.exe$' }
 )
 

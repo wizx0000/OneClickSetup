@@ -28,7 +28,7 @@ $Catalog = @(
        Tip = 'winget 安裝。' },
     @{ Id = 'quicksupport'; Cat = 1; Order = 15; Func = 'Install-QuickSupport'; Presets = 'new'; Icon = 0xE7F4; Est = 1
        Label = 'TeamViewer QuickSupport'; Sub = '遠端協助・每次下載官方最新版'
-       Tip = '放在 C:\Program Files\TeamViewer QuickSupport。' },
+       Tip = '單一程式，直接下載到公用桌面（每個帳號的桌面都看得到）。' },
 
     # ---------------- ③ 清除與重設（先清除，再做設定） ----------------
     @{ Id = 'browserprofiles'; Cat = 3; Order = 30; Func = 'Clear-BrowserProfiles'; Presets = 'handover'; Icon = 0xE77B; Est = 1; UserData = $true
