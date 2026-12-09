@@ -72,6 +72,9 @@ $Catalog = @(
     @{ Id = 'taskbarleft'; Cat = 2; Order = 54; Func = 'Set-TaskbarLeft';        Presets = 'new,handover'; Icon = 0xE8E4; Est = 1; UserData = $true; Explorer = $true
        Label = '工作列靠左';              Sub = '工作列圖示對齊：靠左（Windows 11）'
        Tip = '等同「設定 > 個人化 > 工作列 > 工作列行為 > 工作列對齊」選「靠左」。Windows 10 本來就靠左，會自動略過。' },
+    @{ Id = 'classicmenu'; Cat = 2; Order = 55; Func = 'Set-ClassicContextMenu'; Presets = 'new'; Icon = 0xE700; Est = 1; UserData = $true; Explorer = $true
+       Label = '傳統右鍵選單';            Sub = '右鍵直接顯示完整選單，不用再按「顯示其他選項」（Windows 11）'
+       Tip = 'Windows 11 的右鍵選單改回 Windows 10 樣式。Windows 10 本來就是這樣，會自動略過。' },
     @{ Id = 'desktop';     Cat = 2; Order = 90; Func = 'Set-Desktop';            Presets = 'new,handover'; Icon = 0xE7F8; Est = 1; UserData = $true
        Label = '整理桌面';                Sub = '固定順序排列・其他捷徑丟到資源回收筒'
        Tip = '資源回收筒、本機、控制台、Chrome、LINE、Word、Excel、Acrobat、TeamViewer、Bandizip。檔案和資料夾不動。' }

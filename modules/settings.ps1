@@ -301,6 +301,18 @@ function Set-TaskbarLeft {
     }
 }
 
+# ---------------- 傳統右鍵選單 ----------------
+# 等同：reg add HKCU\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32 /ve /f
+function Set-ClassicContextMenu {
+    $build = [int](Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').CurrentBuildNumber
+    if ($build -lt 22000) { Ok 'Windows 10 本來就是傳統右鍵選單，不需要設定'; return }
+    $key = 'HKCU:\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32'
+    New-Item -Path $key -Force | Out-Null
+    Set-ItemProperty -Path $key -Name '(default)' -Value ''
+    if (Test-Path $key) { Ok '右鍵選單改成傳統樣式（檔案總管重新啟動後生效）' }
+    else { Fail '右鍵選單設定沒有寫入成功' }
+}
+
 # ---------------- 重新啟動檔案總管（清除或工作列設定後） ----------------
 function Restart-ExplorerShell {
     if ($script:RanExplorerReset) { Reset-QuickAccess }   # 再確認一次快速存取恢復預設
