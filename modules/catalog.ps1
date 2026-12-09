@@ -61,7 +61,7 @@ $Catalog = @(
        Label = '預設程式';                Sub = '網頁 Chrome・PDF Acrobat・壓縮檔 Bandizip'
        Tip = 'Windows 不允許程式直接改，會自動打開設定頁，你只要按「設為預設值」，工具會立刻檢查。' },
     @{ Id = 'power';       Cat = 2; Order = 51; Func = 'Set-PowerPlan';          Presets = 'new'; Icon = 0xE7E8; Est = 1
-       Label = '電源設定';                Sub = '平衡・關閉顯示器 10 分鐘・睡眠永不'
+       Label = '電源設定';                Sub = '平衡・關閉顯示器永不・睡眠永不'
        Tip = '電池與一般電源都一樣，桌機也一併設定。' },
     @{ Id = 'startup';     Cat = 2; Order = 52; Func = 'Disable-StartupApps';    Presets = 'new'; Icon = 0xE768; Est = 1
        Label = '停用開機啟動';            Sub = '只保留防毒・可在工作管理員重新啟用'

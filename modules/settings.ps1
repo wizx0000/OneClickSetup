@@ -185,7 +185,7 @@ function Disable-StartupApps {
 }
 
 # ---------------- 電源設定 ----------------
-# 平衡；關閉顯示器 10 分鐘、睡眠永不（電池使用中 / 一般電源都一樣；桌機沒有電池也一併設定，不影響）
+# 平衡；關閉顯示器永不、睡眠永不（電池使用中 / 一般電源都一樣；桌機沒有電池也一併設定，不影響）
 function Get-PowerValue([string]$sub, [string]$setting) {
     # 回傳 @(一般電源秒數, 電池秒數)；powercfg 輸出最後兩個 0x 數值依序是 AC、DC
     $out = & powercfg.exe /query SCHEME_CURRENT $sub $setting 2>$null
@@ -200,15 +200,15 @@ function Set-PowerPlan {
     if ($LASTEXITCODE -eq 0) { Ok '電源計劃：平衡' }
     else { Warn '這台電腦沒有「平衡」電源計劃，改用目前的電源計劃設定' }
 
-    & powercfg.exe /change monitor-timeout-ac 10
-    & powercfg.exe /change monitor-timeout-dc 10
+    & powercfg.exe /change monitor-timeout-ac 0
+    & powercfg.exe /change monitor-timeout-dc 0
     & powercfg.exe /change standby-timeout-ac 0
     & powercfg.exe /change standby-timeout-dc 0
 
     # 讀回來確認
     $mon   = Get-PowerValue 'SUB_VIDEO' 'VIDEOIDLE'
     $sleep = Get-PowerValue 'SUB_SLEEP' 'STANDBYIDLE'
-    if ($mon[0] -eq 600 -and $mon[1] -eq 600) { Ok '關閉顯示器：10 分鐘（一般電源 / 電池）' }
+    if ($mon[0] -eq 0 -and $mon[1] -eq 0) { Ok '關閉顯示器：永不（一般電源 / 電池）' }
     else { Warn "關閉顯示器設定可能沒有成功（一般電源 $($mon[0]) 秒、電池 $($mon[1]) 秒）" }
     if ($sleep[0] -eq 0 -and $sleep[1] -eq 0) { Ok '讓電腦睡眠：永不（一般電源 / 電池）' }
     else { Warn "睡眠設定可能沒有成功（一般電源 $($sleep[0]) 秒、電池 $($sleep[1]) 秒）" }
