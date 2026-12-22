@@ -1132,7 +1132,7 @@ $ui.BtnScan.Add_Click({ Start-Scan })
 $ui.BtnUpdate.Add_Click({
     $sel = @(Get-SelectedUpdates)
     if ($sel.Count -eq 0) { return }
-    Show-Sheet -Title "要更新這 $($sel.Count) 個軟體嗎？" -Text '更新時可能會關閉正在使用的軟體（例如 LINE、Teams、Chrome），請先儲存工作。' `
+    Show-Sheet -Title "要更新這 $($sel.Count) 個軟體嗎？" -Text '更新時可能會關閉正在使用的軟體（例如 LINE、Teams、Chrome），請先儲存工作。VLC、7-Zip 必要時會先移除舊版再裝新版。' `
         -Detail ((@($sel | Select-Object -First 10 | ForEach-Object { "・$($_.Name)" }) + $(if ($sel.Count -gt 10) { "…還有 $($sel.Count - 10) 個" })) -join "`n") -Yes '開始更新' -No '取消' -Kind 'warn' -OnYes { Start-Work @(Get-SelectedUpdates) }
 })
 # 工具用完會整個刪除，所以紀錄要另外存到桌面才會留下來

@@ -80,6 +80,7 @@
 - **常用軟體**（Chrome、LINE、Bandizip、Acrobat、TeamViewer、Teams、Zoom 等）預設開啟；開發工具、系統元件和不認得的軟體會列出來，但預設關閉。清單在 `modules\update.ps1` 的 `$UpdateDefaultOn`。
 - 更新完會再檢查一次版本。Chrome、Bandizip 用 winget 更新失敗時，改從官方網站下載。
 - **Office 2019 不會列出來**：大量授權版有自己的更新機制，用 winget 更新可能會換成別的版本。
+- 新版的安裝方式跟舊版不同、不能直接覆蓋時：VLC、7-Zip 會先確認新版下載得到，再**移除舊版、安裝新版**；其他軟體只提醒，避免移除時遺失資料。清單在 `modules\update.ps1` 的 `$ReplaceOk`。
 - winget 不認得的軟體不會出現在清單裡。
 
 ### 整理桌面

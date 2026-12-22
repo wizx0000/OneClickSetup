@@ -10,6 +10,13 @@ $UpdateDefaultOn = '^(Google\.Chrome|Microsoft\.Edge|Mozilla\.Firefox|Adobe\.Acr
 # 舊版 Teams（Classic）已經停產，下載點也關閉了，更新一定失敗
 $UpdateSkip = '^Microsoft\.Office$|^Microsoft\.Office\.|^Microsoft\.OfficeDeploymentTool|^Microsoft\.Teams\.Classic$'
 
+# 可以自動「移除舊版再裝新版」的軟體，值是要先關閉的程式名稱。
+# 只放移除後不會遺失資料的軟體；LINE（聊天紀錄）、WinRAR（授權檔）這類不要放進來
+$ReplaceOk = @{
+    'VideoLAN.VLC' = @('vlc')
+    '7zip.7zip'    = @('7zFM', '7zG')
+}
+
 # 把 winget upgrade 的文字表格轉成清單。
 # 名稱可能有空白和中文，所以從右邊往左認：來源、可用版本、目前版本、識別碼
 function ConvertFrom-WingetTable([string[]]$lines) {
@@ -40,6 +47,34 @@ function Get-AppUpdates {
     return @{ Error = $null; Items = $items }
 }
 
+# 新版的安裝方式跟舊版不同、不能直接覆蓋時：移除舊版，再裝新版（winget 會從官方網站下載）
+# 先確認新版真的下載得到才移除舊版，避免移除後裝不回來
+function Invoke-AppReplace($u) {
+    $common = @('--id', $u.Id, '-e', '--source', $u.Source, '--accept-source-agreements', '--disable-interactivity')
+    Info '新版的安裝方式跟舊版不同，改成移除舊版再安裝新版'
+    $dir = Join-Path $TempDir 'replace'
+    $code = Invoke-Winget (@('download') + $common + @('--accept-package-agreements', '-d', $dir))
+    Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue
+    if ($code -ne 0) { Fail ("$($u.Name) 新版下載失敗，保留舊版（winget 代碼 0x{0:X8}）" -f $code); return }
+
+    Get-Process -Name $ReplaceOk[$u.Id] -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    $code = Invoke-Winget (@('uninstall') + $common + @('--silent'))
+    if ($code -ne 0) { Fail ("$($u.Name) 舊版無法移除，沒有更新（winget 代碼 0x{0:X8}）" -f $code); return }
+    # 有些移除程式會先回報完成、實際還在跑，等到真的移除為止
+    for ($i = 0; $i -lt 20 -and (Test-WingetInstalled $u); $i++) { Start-Sleep -Seconds 2 }
+
+    for ($try = 1; $try -le 2; $try++) {
+        $code = Invoke-Winget (@('install') + $common + @('--accept-package-agreements', '--silent'))
+        if ($code -eq 0) { Ok "$($u.Name) 已移除舊版並安裝新版"; $script:UpdatedIds += $u.Id; return }
+        if ($try -eq 1) { Info '安裝沒有成功，再試一次…'; Start-Sleep -Seconds 5 }
+    }
+    Fail ("$($u.Name) 舊版已移除，但新版安裝失敗（winget 代碼 0x{0:X8}），請手動安裝" -f $code)
+}
+function Test-WingetInstalled($u) {
+    & winget list --id $u.Id -e --accept-source-agreements --disable-interactivity 2>&1 | Out-Null
+    return ($LASTEXITCODE -eq 0)
+}
+
 $script:UpdatedIds = @()
 function Update-App($u) {
     if (-not (Test-InstallReady -NeedWinget)) { return }
@@ -49,7 +84,10 @@ function Update-App($u) {
     switch ('0x{0:X8}' -f $code) {
         '0x00000000' { Ok "$($u.Name) 更新完成"; $script:UpdatedIds += $u.Id; return }
         # 掃描時有新版，但新版的安裝方式跟電腦上裝的不同，winget 不會套用
-        '0x8A15002B' { Warn "$($u.Name) 沒有更新：有新版 $($u.New)，但跟目前安裝的版本類型不同，請到官方網站下載安裝"; return }
+        '0x8A15002B' {
+            if ($ReplaceOk.ContainsKey($u.Id)) { Invoke-AppReplace $u; return }
+            Warn "$($u.Name) 沒有更新：有新版 $($u.New)，但跟目前安裝的版本類型不同，請到官方網站下載安裝"; return
+        }
         '0x8A150109' { Warn "$($u.Name) 已更新，要重新開機才會完成"; $script:NeedReboot = $true; return }
         '0x8A150101' { Fail "$($u.Name) 正在使用中，請關閉後再更新"; return }
         '0x8A150103' { Fail "$($u.Name) 的檔案正在使用中，請關閉後再更新"; return }
