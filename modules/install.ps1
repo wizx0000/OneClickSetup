@@ -74,6 +74,20 @@ function Invoke-Winget([string[]]$wargs) {
     return $LASTEXITCODE
 }
 
+# 從官方網站下載安裝檔並安裝，回傳安裝程式的結束代碼
+function Invoke-AppFallback($app) {
+    $file = Join-Path $TempDir $app.FallbackFile
+    Save-File $app.FallbackUrl $file
+    Info '安裝中…'
+    if ($file -like '*.msi') {
+        $p = Start-Process msiexec.exe -ArgumentList "/i `"$file`" /qn /norestart" -Wait -PassThru
+    } else {
+        $p = Start-Process -FilePath $file -ArgumentList $app.FallbackArgs -Wait -PassThru
+    }
+    Start-Sleep -Seconds 3
+    return $p.ExitCode
+}
+
 function Install-App($app) {
     $exe = Get-FirstExisting $app.Paths
     if ($exe) { Ok "$($app.Name) 已安裝，略過"; return }
@@ -89,17 +103,9 @@ function Install-App($app) {
     if (-not $exe -and $app.FallbackUrl) {
         Warn ("winget 安裝失敗（代碼 0x{0:X8}），改從官方網站下載最新版" -f $code)
         try {
-            $file = Join-Path $TempDir $app.FallbackFile
-            Save-File $app.FallbackUrl $file
-            Info '安裝中…'
-            if ($file -like '*.msi') {
-                $p = Start-Process msiexec.exe -ArgumentList "/i `"$file`" /qn /norestart" -Wait -PassThru
-            } else {
-                $p = Start-Process -FilePath $file -ArgumentList $app.FallbackArgs -Wait -PassThru
-            }
-            Start-Sleep -Seconds 3
+            $exit = Invoke-AppFallback $app
             $exe = Get-FirstExisting $app.Paths
-            if (-not $exe) { Fail "$($app.Name) 官方安裝檔結束代碼 $($p.ExitCode)"; return }
+            if (-not $exe) { Fail "$($app.Name) 官方安裝檔結束代碼 $exit"; return }
         } catch {
             Fail "$($app.Name) 官方網站下載失敗：$($_.Exception.Message)"; return
         }

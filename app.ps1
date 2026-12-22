@@ -240,6 +240,34 @@ $OsName  = ($osInfo.Caption -replace '^Microsoft\s+', '')
         </Border>
       </Grid>
 
+      <!-- 軟體更新 -->
+      <Grid x:Name="UpdatePage" Visibility="Collapsed">
+        <Grid.RowDefinitions>
+          <RowDefinition/>
+          <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <ScrollViewer x:Name="UpdateScroll" VerticalScrollBarVisibility="Auto">
+          <StackPanel Margin="30,24,30,24">
+            <DockPanel Margin="0,0,0,18">
+              <Button x:Name="BtnScan" DockPanel.Dock="Right" Style="{StaticResource Secondary}" Content="檢查更新" VerticalAlignment="Center"/>
+              <StackPanel>
+                <TextBlock Text="軟體更新" FontSize="22" FontWeight="SemiBold"/>
+                <TextBlock x:Name="UpdateSub" FontSize="13" Margin="0,4,12,0" TextWrapping="Wrap" Foreground="{DynamicResource Text2}"/>
+              </StackPanel>
+            </DockPanel>
+            <ProgressBar x:Name="ScanBar" Height="4" IsIndeterminate="False" Visibility="Collapsed" Margin="0,0,0,18"
+                         BorderThickness="0" Background="{DynamicResource Track}" Foreground="{DynamicResource Accent}"/>
+            <StackPanel x:Name="UpdateStack"/>
+          </StackPanel>
+        </ScrollViewer>
+        <Border Grid.Row="1" Background="{DynamicResource SideBg}" BorderBrush="{DynamicResource Stroke}" BorderThickness="0,1,0,0" Padding="30,14">
+          <DockPanel>
+            <Button x:Name="BtnUpdate" DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="更新選取的軟體"/>
+            <TextBlock x:Name="UpdateInfo" VerticalAlignment="Center" Foreground="{DynamicResource Text2}" FontSize="13"/>
+          </DockPanel>
+        </Border>
+      </Grid>
+
       <!-- 畫面二：執行中 -->
       <Grid x:Name="RunPage" Visibility="Collapsed" Margin="30,24,30,24">
         <Grid.RowDefinitions>
@@ -337,7 +365,8 @@ $ui = @{}
 foreach ($n in 'NavPanel', 'NetDot', 'NetText', 'MachineText', 'BtnTheme', 'ThemeIcon', 'ThemeText', 'SelectPage', 'SelectScroll',
                'SelectStack', 'BtnNone', 'BtnStart', 'SelInfo', 'RunPage', 'RingArc', 'RingText', 'BtnStop', 'BtnBack', 'BtnLogs',
                'HeroTitle', 'HeroSub', 'BarFill', 'HeroMeta', 'StepsScroll', 'StepsPanel', 'LogScroll', 'LogPanel', 'Sheet',
-               'SheetIconBg', 'SheetIcon', 'SheetTitle', 'SheetText', 'SheetDetailBox', 'SheetDetail', 'SheetNo', 'SheetYes') {
+               'SheetIconBg', 'SheetIcon', 'SheetTitle', 'SheetText', 'SheetDetailBox', 'SheetDetail', 'SheetNo', 'SheetYes',
+               'UpdatePage', 'UpdateScroll', 'BtnScan', 'UpdateSub', 'ScanBar', 'UpdateStack', 'BtnUpdate', 'UpdateInfo') {
     $ui[$n] = $window.FindName($n)
 }
 
@@ -440,6 +469,7 @@ $NavItems = @(
     @{ Key = 1;     Label = '安裝軟體';   Icon = 0xE896; Cat = 1 },
     @{ Key = 2;     Label = '系統設定';   Icon = 0xE713; Cat = 2 },
     @{ Key = 3;     Label = '清除與重設'; Icon = 0xE74D; Cat = 3 },
+    @{ Key = 'update'; Label = '軟體更新'; Icon = 0xE895; Cat = 1 },
     @{ Key = 'run'; Label = '執行紀錄';   Icon = 0xE81C; Cat = 0 }
 )
 $NavBadges = @{}
@@ -461,7 +491,7 @@ foreach ($n in $NavItems) {
     [System.Windows.Controls.DockPanel]::SetDock($badge, 'Right')
     $lbl = New-Text $n.Label 14; $lbl.Margin = '11,0,0,0'; $lbl.VerticalAlignment = 'Center'
     [void]$g.Children.Add($ico); [void]$g.Children.Add($badge); [void]$g.Children.Add($lbl)
-    if ($n.Key -eq 'top') { $badge.Visibility = 'Collapsed' }
+    if ($n.Key -in 'top', 'update') { $badge.Visibility = 'Collapsed' }
     $btn.Content = $g
     $btn.Tag = $n.Key
     [void]$ui.NavPanel.Children.Add($btn)
@@ -804,7 +834,7 @@ function Update-Meta {
 
 # ---------------- 背景工作 ----------------
 $Worker = {
-    param($ids, $Root)
+    param($ids, $Root, $updates)
     $ErrorActionPreference = 'Continue'
     $ProgressPreference    = 'SilentlyContinue'
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -815,6 +845,7 @@ $Worker = {
     . (Join-Path $Root 'modules\install.ps1')
     . (Join-Path $Root 'modules\clean.ps1')
     . (Join-Path $Root 'modules\settings.ps1')
+    . (Join-Path $Root 'modules\update.ps1')
 
     $script:NeedReboot = $false
     $script:RanExplorerReset = $false
@@ -830,6 +861,10 @@ $Worker = {
         $plan += $s
     }
     if ($needRestart) { $plan += $restart }
+    if ($updates) {
+        foreach ($u in $updates) { $plan += @{ Id = 'update'; Cat = 4; Label = $u.Name; Func = 'Update-App'; Arg = $u } }
+        $plan += @{ Id = 'confirmupdates'; Cat = 4; Label = '再檢查一次版本'; Func = 'Confirm-Updates' }
+    }
     Send @{ T = 'plan'; Labels = @($plan | ForEach-Object { $_.Label }) }
 
     $summary = @()
@@ -839,7 +874,7 @@ $Worker = {
         Send @{ T = 'progress'; N = $i; Total = $plan.Count; Text = $s.Label }
         Log ("▶ {0}｜{1}" -f $CatalogCategories[$s.Cat], $s.Label) 'head'
         $script:StepWarn = 0; $script:StepErr = 0
-        try { & $s.Func } catch { Fail $_.Exception.Message }
+        try { if ($s.Arg) { & $s.Func $s.Arg } else { & $s.Func } } catch { Fail $_.Exception.Message }
         if ($s.Id -eq 'explorer') { $script:RanExplorerReset = $true }
         $st = if ($script:StepErr) { '失敗' } elseif ($script:StepWarn) { '注意' } else { '完成' }
         $summary += @{ Label = $s.Label; Status = $st }
@@ -856,21 +891,127 @@ function Set-Running([bool]$on) {
     $ui.BtnStop.Visibility = if ($on) { 'Visible' } else { 'Collapsed' }
     $ui.BtnStop.IsEnabled = $on
     $ui.BtnBack.Visibility = if ($on) { 'Collapsed' } else { 'Visible' }
-    foreach ($k in 'top', 1, 2, 3) { $NavButtons[$k].IsEnabled = -not $on }
+    foreach ($k in 'top', 1, 2, 3, 'update') { $NavButtons[$k].IsEnabled = -not $on }
     $NavButtons['run'].IsEnabled = $true
 }
 
 function Show-Page([string]$page) {
-    if ($page -eq 'run') {
-        $ui.SelectPage.Visibility = 'Collapsed'; $ui.RunPage.Visibility = 'Visible'; Set-NavActive 'run'
-    } else {
-        $ui.RunPage.Visibility = 'Collapsed'; $ui.SelectPage.Visibility = 'Visible'; Set-NavActive 'top'
-    }
+    $pages = @{ select = $ui.SelectPage; update = $ui.UpdatePage; run = $ui.RunPage }
+    foreach ($k in $pages.Keys) { $pages[$k].Visibility = if ($k -eq $page) { 'Visible' } else { 'Collapsed' } }
+    Set-NavActive $(if ($page -eq 'select') { 'top' } else { $page })
 }
 
-function Start-Work {
-    $ids = @(Get-SelectedIds)
-    if ($ids.Count -eq 0) { return }
+# ---------------- 軟體更新頁 ----------------
+$script:Scanning   = $false
+$script:UpdateRows = @()       # @{ Check; Item }
+$script:LastMode   = 'select'  # 上一次執行的是哪一頁的工作（完成後回到那一頁）
+
+$ScanWorker = {
+    param($Root)
+    $ProgressPreference = 'SilentlyContinue'
+    try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch { }
+    . (Join-Path $Root 'modules\common.ps1')
+    . (Join-Path $Root 'modules\install.ps1')
+    . (Join-Path $Root 'modules\update.ps1')
+    Get-AppUpdates
+}
+
+function Start-Scan {
+    if ($script:Scanning -or $script:Running) { return }
+    $script:Scanning = $true
+    $script:UpdateRows = @()
+    $ui.UpdateStack.Children.Clear()
+    $ui.UpdateSub.Text = '正在檢查這台電腦的軟體，大約需要半分鐘…'
+    $ui.ScanBar.Visibility = 'Visible'; $ui.ScanBar.IsIndeterminate = $true
+    $ui.BtnScan.IsEnabled = $false
+    $NavBadges['update'].Box.Visibility = 'Collapsed'
+    Update-UpdateInfo
+
+    $rs = [runspacefactory]::CreateRunspace(); $rs.Open()
+    # 掃描用自己的訊息佇列，不要混進執行紀錄
+    $rs.SessionStateProxy.SetVariable('sync', [hashtable]::Synchronized(@{ Queue = New-Object 'System.Collections.Concurrent.ConcurrentQueue[object]' }))
+    $script:ScanPS = [powershell]::Create(); $script:ScanPS.Runspace = $rs
+    [void]$script:ScanPS.AddScript($ScanWorker.ToString()).AddArgument($Root)
+    $script:ScanHandle = $script:ScanPS.BeginInvoke()
+}
+
+function Complete-Scan {
+    $script:Scanning = $false
+    $ui.ScanBar.IsIndeterminate = $false; $ui.ScanBar.Visibility = 'Collapsed'
+    $ui.BtnScan.IsEnabled = $true; $ui.BtnScan.Content = '重新檢查'
+    $r = $null
+    try { $r = @($script:ScanPS.EndInvoke($script:ScanHandle))[-1] } catch { $r = @{ Error = $_.Exception.Message; Items = @() } }
+    try { $script:ScanPS.Runspace.Close(); $script:ScanPS.Dispose() } catch { }
+    if (-not $r) { $r = @{ Error = '沒有收到檢查結果。'; Items = @() } }
+    if ($r.Error) { $ui.UpdateSub.Text = "檢查失敗：$($r.Error)"; Update-UpdateInfo; return }
+    Show-Updates @($r.Items)
+}
+
+function Show-Updates($items) {
+    $script:UpdateRows = @()
+    $ui.UpdateStack.Children.Clear()
+    if ($items.Count -eq 0) {
+        $ui.UpdateSub.Text = '檢查完成，沒有找到需要更新的軟體。'
+        Update-UpdateInfo; return
+    }
+    $ui.UpdateSub.Text = "找到 $($items.Count) 個可以更新的軟體。"
+    $NavBadges['update'].Text.Text = "$($items.Count)"
+    $NavBadges['update'].Box.Visibility = 'Visible'
+    foreach ($grp in @(@{ On = $true; Title = '常用軟體' }, @{ On = $false; Title = '其他（開發工具、系統元件等，需要時再開啟）' })) {
+        $list = @($items | Where-Object { [bool]$_.On -eq $grp.On })
+        if ($list.Count -eq 0) { continue }
+        $h = New-Text $grp.Title 15 'Text' 'SemiBold'; $h.Margin = '2,0,2,8'
+        [void]$ui.UpdateStack.Children.Add($h)
+        $box = New-Object System.Windows.Controls.Border
+        $box.Style = $window.Resources['CardBox']; $box.Margin = '0,0,0,24'
+        $sp = New-Object System.Windows.Controls.StackPanel; $box.Child = $sp
+        $first = $true
+        foreach ($it in $list) {
+            $row = New-Object System.Windows.Controls.Border
+            $row.Padding = '16,11'; $row.Background = [System.Windows.Media.Brushes]::Transparent; $row.Cursor = 'Hand'
+            $row.BorderThickness = if ($first) { '0' } else { '0,1,0,0' }; $first = $false
+            Set-Ref $row ([System.Windows.Controls.Border]::BorderBrushProperty) 'Stroke'
+            $row.ToolTip = $it.Id
+            $dp = New-Object System.Windows.Controls.DockPanel
+            $cb = New-Object System.Windows.Controls.CheckBox
+            $cb.Style = $window.Resources['Switch']; $cb.IsHitTestVisible = $false; $cb.VerticalAlignment = 'Center'; $cb.Margin = '12,0,0,0'
+            $cb.IsChecked = [bool]$it.On
+            [System.Windows.Controls.DockPanel]::SetDock($cb, 'Right')
+            $tx = New-Object System.Windows.Controls.StackPanel; $tx.VerticalAlignment = 'Center'
+            $lb = New-Text $it.Name 14 'Text' 'SemiBold'; $lb.TextTrimming = 'CharacterEllipsis'
+            $vs = New-Text "$($it.Version)  →  $($it.New)" 12 'Text2'; $vs.Margin = '0,2,0,0'; $vs.TextTrimming = 'CharacterEllipsis'
+            [void]$tx.Children.Add($lb); [void]$tx.Children.Add($vs)
+            [void]$dp.Children.Add($cb); [void]$dp.Children.Add($tx)
+            $row.Child = $dp; $row.Tag = $cb
+            $row.Add_MouseEnter({ param($s, $e) Set-Ref $s ([System.Windows.Controls.Border]::BackgroundProperty) 'CardHover' })
+            $row.Add_MouseLeave({ param($s, $e) $s.Background = [System.Windows.Media.Brushes]::Transparent })
+            $row.Add_MouseLeftButtonUp({ param($s, $e) $s.Tag.IsChecked = -not $s.Tag.IsChecked; Update-UpdateInfo })
+            [void]$sp.Children.Add($row)
+            $script:UpdateRows += @{ Check = $cb; Item = $it }
+        }
+        [void]$ui.UpdateStack.Children.Add($box)
+    }
+    Update-UpdateInfo
+}
+
+function Get-SelectedUpdates { @($script:UpdateRows | Where-Object { $_.Check.IsChecked } | ForEach-Object { $_.Item }) }
+function Update-UpdateInfo {
+    $n = @(Get-SelectedUpdates).Count
+    $ui.BtnUpdate.IsEnabled = ($n -gt 0) -and -not $script:Scanning
+    $ui.UpdateInfo.Text = if ($n -gt 0) { "已選 $n 個軟體，更新時可能會關閉正在使用的軟體" } elseif ($script:UpdateRows.Count) { '還沒有選擇任何軟體' } else { '' }
+}
+$ui.UpdateSub.Text = '找出這台電腦上有新版的軟體，選好之後一次更新。'
+Update-UpdateInfo
+
+function Start-Work($updates = $null) {
+    if ($script:Scanning) {
+        Show-Sheet -Title '正在檢查軟體更新' -Text '請等檢查完成後再執行，避免兩邊同時使用安裝功能。' -Kind 'info'
+        return
+    }
+    $ids = if ($updates) { @() } else { @(Get-SelectedIds) }
+    $count = if ($updates) { @($updates).Count } else { $ids.Count }
+    if ($count -eq 0) { return }
+    $script:LastMode = if ($updates) { 'update' } else { 'select' }
     $logDir = Join-Path $Root 'logs'
     New-Item -ItemType Directory -Path $logDir -Force | Out-Null
     $script:LogFile = Join-Path $logDir ('run-{0:yyyyMMdd-HHmmss}.log' -f (Get-Date))
@@ -881,7 +1022,7 @@ function Start-Work {
     $ui.HeroTitle.Text = '準備中…'; $ui.HeroSub.Text = ''
     Set-Ring 0
     Show-Page 'run'
-    Write-UiLog "開始執行（$($ids.Count) 個項目）　電腦：$env:COMPUTERNAME　使用者：$meName" 'info'
+    Write-UiLog "開始執行（$count 個項目）　電腦：$env:COMPUTERNAME　使用者：$meName" 'info'
 
     $sync.Stop = $false; $sync.Question = $null; $sync.HasAnswer = $false
     $script:Done = $false
@@ -893,7 +1034,7 @@ function Start-Work {
     $rs.SessionStateProxy.SetVariable('sync', $sync)
     $ps = [powershell]::Create()
     $ps.Runspace = $rs
-    [void]$ps.AddScript($Worker.ToString()).AddArgument($ids).AddArgument($Root)
+    [void]$ps.AddScript($Worker.ToString()).AddArgument($ids).AddArgument($Root).AddArgument($updates)
     $script:PS = $ps; $script:RS = $rs
     $script:Handle = $ps.BeginInvoke()
 }
@@ -913,7 +1054,7 @@ function Complete-Work($msg) {
     Set-Running $false
     try { $script:PS.Dispose(); $script:RS.Close() } catch { }
     if ($msg.NeedReboot -and -not $msg.Stopped) {
-        Show-Sheet -Title '要現在重新開機嗎？' -Text 'Office、預設程式等設定要重新開機後才會完整生效。' `
+        Show-Sheet -Title '要現在重新開機嗎？' -Text '有些設定或更新要重新開機後才會完整生效。' `
             -Yes '立即重新開機' -No '稍後' -Kind 'info' -OnYes { Restart-Computer -Force }
     }
 }
@@ -957,6 +1098,7 @@ $timer.Add_Tick({
         }
     }
     if ($script:Running) { Update-Meta }
+    if ($script:Scanning -and $script:ScanHandle.IsCompleted) { Complete-Scan }
     # 背景工作意外結束（沒有送出 done）
     if ($script:Running -and -not $script:Done -and $script:Handle -and $script:Handle.IsCompleted -and $sync.Queue.IsEmpty) {
         foreach ($e in $script:PS.Streams.Error) { Write-UiLog "錯誤：$e" 'err' }
@@ -982,7 +1124,17 @@ $ui.BtnStop.Add_Click({
     $ui.BtnStop.IsEnabled = $false
     Write-UiLog '收到停止指令，做完目前這一項就停止…' 'warn'
 })
-$ui.BtnBack.Add_Click({ Show-Page 'select' })
+$ui.BtnBack.Add_Click({
+    Show-Page $script:LastMode
+    if ($script:LastMode -eq 'update') { Start-Scan }     # 更新過了，清單重新檢查
+})
+$ui.BtnScan.Add_Click({ Start-Scan })
+$ui.BtnUpdate.Add_Click({
+    $sel = @(Get-SelectedUpdates)
+    if ($sel.Count -eq 0) { return }
+    Show-Sheet -Title "要更新這 $($sel.Count) 個軟體嗎？" -Text '更新時可能會關閉正在使用的軟體（例如 LINE、Teams、Chrome），請先儲存工作。' `
+        -Detail ((@($sel | Select-Object -First 10 | ForEach-Object { "・$($_.Name)" }) + $(if ($sel.Count -gt 10) { "…還有 $($sel.Count - 10) 個" })) -join "`n") -Yes '開始更新' -No '取消' -Kind 'warn' -OnYes { Start-Work @(Get-SelectedUpdates) }
+})
 # 工具用完會整個刪除，所以紀錄要另外存到桌面才會留下來
 $ui.BtnLogs.Add_Click({
     if (-not ($script:LogFile -and (Test-Path -LiteralPath $script:LogFile))) {
@@ -1003,7 +1155,7 @@ $ui.BtnTheme.Add_Click({ Set-Theme (-not $script:Dark) })
 foreach ($k in $NavButtons.Keys) {
     $NavButtons[$k].Add_Click({ param($s, $e)
         $key = $s.Tag
-        if ("$key" -eq 'run') { Show-Page 'run'; return }
+        if ("$key" -in 'run', 'update') { Show-Page "$key"; return }
         Show-Page 'select'
         if ("$key" -eq 'top') { $ui.SelectScroll.ScrollToTop() }
         else { $Section[[int]$key].Header.BringIntoView() }

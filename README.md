@@ -75,6 +75,13 @@
   - 「在開始顯示建議的檔案…」會關閉再開啟，清空目前的建議檔案；「顯示最近新增的應用程式」、「顯示提示與建議」維持原本設定。
   - 要修改釘選清單，改 `modules\clean.ps1` 裡的 `$StartPins`。
 
+### 軟體更新
+左側欄「軟體更新」→ **檢查更新**，用 winget 找出這台電腦有新版的軟體，選好後按 **更新選取的軟體**。
+- **常用軟體**（Chrome、LINE、Bandizip、Acrobat、TeamViewer、Teams、Zoom 等）預設開啟；開發工具、系統元件和不認得的軟體會列出來，但預設關閉。清單在 `modules\update.ps1` 的 `$UpdateDefaultOn`。
+- 更新完會再檢查一次版本。Chrome、Bandizip 用 winget 更新失敗時，改從官方網站下載。
+- **Office 2019 不會列出來**：大量授權版有自己的更新機制，用 winget 更新可能會換成別的版本。
+- winget 不認得的軟體不會出現在清單裡。
+
 ### 整理桌面
 由上而下、由左至右：**資源回收筒、本機、控制台、Chrome、LINE、Word、Excel、Acrobat、TeamViewer、Bandizip**
 - 不在清單裡的**捷徑**丟到**資源回收筒**（可以還原）。**檔案和資料夾一律不動**，包括這個工具的資料夾；指向這個工具的捷徑也會保留。
@@ -110,6 +117,7 @@ reg delete "HKLM\SOFTWARE\Policies\Microsoft\Windows\System" /v DefaultAssociati
 | `modules\install.ps1` | ① 安裝軟體 |
 | `modules\settings.ps1` | ② 系統設定 |
 | `modules\clean.ps1` | ③ 清除與重設 |
+| `modules\update.ps1` | 軟體更新 |
 | `tasks\arrange-desktop.ps1` | 排列桌面圖示（一般使用者權限執行）。加 `-ListOnly` 只列出目前圖示位置 |
 | `tasks\disable-startup.ps1` | 停用開機啟動。加 `-ListOnly` 只列出會停用的項目 |
 | `office\config.xml` | Office 2019 標準版安裝設定 |
