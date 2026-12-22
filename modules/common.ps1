@@ -51,13 +51,30 @@ function Remove-Paths($paths) {
     return ,$left
 }
 
+# 瀏覽器設定檔的 JSON 讀寫。不用 ConvertFrom-Json：它不分大小寫，
+# 遇到 Chrome / Edge 裡「只有大小寫不同」的欄位名稱會整個讀取失敗。
+# 讀出來是 Dictionary（分大小寫），用 $x['欄位'] 存取。
+function New-JsonSerializer {
+    Add-Type -AssemblyName System.Web.Extensions
+    $s = New-Object System.Web.Script.Serialization.JavaScriptSerializer
+    $s.MaxJsonLength = [int]::MaxValue
+    $s.RecursionLimit = 1000
+    return $s
+}
 function Read-Json($path) {
-    try { return ([IO.File]::ReadAllText($path, $utf8) | ConvertFrom-Json) } catch { return $null }
+    try { return (New-JsonSerializer).DeserializeObject([IO.File]::ReadAllText($path, $utf8)) } catch { return $null }
 }
 function Write-Json($path, $obj) {
-    [IO.File]::WriteAllText($path, ($obj | ConvertTo-Json -Depth 100 -Compress), $utf8)
+    [IO.File]::WriteAllText($path, (New-JsonSerializer).Serialize($obj), $utf8)
 }
-
+# 依路徑取值，中間任何一層不存在就回傳 $null
+function Get-JsonNode($obj, [string[]]$keys) {
+    foreach ($k in $keys) {
+        if (-not ($obj -is [Collections.IDictionary]) -or -not $obj.ContainsKey($k)) { return $null }
+        $obj = $obj[$k]
+    }
+    return ,$obj
+}
 function Get-FirstExisting([string[]]$paths) {
     foreach ($p in $paths) { if ($p -and (Test-Path -LiteralPath $p)) { return $p } }
     return $null

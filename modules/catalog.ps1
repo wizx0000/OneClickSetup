@@ -32,8 +32,8 @@ $Catalog = @(
 
     # ---------------- ③ 清除與重設（先清除，再做設定） ----------------
     @{ Id = 'browserprofiles'; Cat = 3; Order = 30; Func = 'Clear-BrowserProfiles'; Presets = 'handover'; Icon = 0xE77B; Est = 1; UserData = $true
-       Label = '瀏覽器多餘設定檔';        Sub = 'Chrome / Edge 只保留預設設定檔'
-       Tip = '其他設定檔全部刪除。會強制關閉瀏覽器。' },
+       Label = '瀏覽器設定檔與帳號';      Sub = 'Chrome / Edge 只留預設設定檔，並登出帳號'
+       Tip = '其他設定檔全部刪除，預設設定檔裡登入的帳號登出（同時會清除 Cookie 與自動填入）。書籤、存在這台電腦的密碼、擴充功能保留。會強制關閉瀏覽器。' },
     @{ Id = 'browserdata'; Cat = 3; Order = 31; Func = 'Clear-BrowserData';      Presets = 'handover'; Icon = 0xE774; Est = 1; UserData = $true
        Label = '瀏覽紀錄、Cookie、快取';   Sub = '不動密碼、書籤、擴充功能'
        Tip = 'Chrome / Edge 刪除瀏覽紀錄、Cookie、快取、下載紀錄、自動填入、網站設定。' },
