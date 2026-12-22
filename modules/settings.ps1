@@ -112,6 +112,14 @@ function Set-DefaultApps {
     ) | Where-Object { $assoc.Contains($_.Ext) }
     $bad = @($exts | Where-Object { -not (Test-DefaultApp $_.Ext $assoc[$_.Ext][0]) })
     foreach ($x in $exts) { if ($bad.Ext -notcontains $x.Ext) { Ok "$($x.Ext) → $($x.App)（已經是預設）" } }
+
+    # 壓縮檔可以自動改；沒成功的留在 $bad，跟 PDF 一起跳視窗手動設定
+    foreach ($x in @($bad | Where-Object { $_.Ext -ne '.pdf' })) {
+        if (Set-ArchiveDefault $x.Ext $assoc[$x.Ext][0]) {
+            Ok "$($x.Ext) → $($x.App)（自動設定）"
+            $bad = @($bad | Where-Object { $_.Ext -ne $x.Ext })
+        } else { Info "$($x.Ext) 沒辦法自動設定，改成手動選擇" }
+    }
     if ($bad.Count -eq 0) { return }
 
     $list = ($bad | ForEach-Object { "・$($_.Ext)　選「$($_.App)」" }) -join "`n"
@@ -127,6 +135,39 @@ function Set-DefaultApps {
         if (Test-DefaultApp $x.Ext $assoc[$x.Ext][0]) { Ok "$($x.Ext) → $($x.App)" }
         else { Warn ("{0} 沒有設定成功（目前是 {1}）" -f $x.Ext, $(if ($c = Get-CurrentProgId $x.Ext) { $c } else { '未設定' })) }
     }
+}
+
+# 壓縮檔自動改預設程式：清掉使用者之前的選擇，Windows 就會改用登記在目前帳號的程式。
+# 瀏覽器和 PDF 有 Windows 額外保護，不要用這個方式
+function Set-ArchiveDefault([string]$ext, [string]$progId) {
+    if ($ext -in '.pdf', '.htm', '.html') { return $false }
+    try {
+        $cls = "HKCU:\Software\Classes\$ext"
+        if (-not (Test-Path $cls)) { New-Item -Path $cls -Force -ErrorAction Stop | Out-Null }
+        Set-ItemProperty -Path $cls -Name '(default)' -Value $progId -ErrorAction Stop
+        $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\$ext", $true)
+        if ($key) {
+            foreach ($n in 'UserChoice', 'UserChoiceLatest') { $key.DeleteSubKeyTree($n, $false) }
+            $key.Close()
+        }
+    } catch { Info "$ext：$($_.Exception.Message)"; return $false }
+    [void](Get-EffectiveProgId $ext)                                                      # 確保 API 已載入
+    [OneClick.Assoc]::SHChangeNotify(0x08000000, 0, [IntPtr]::Zero, [IntPtr]::Zero)       # 通知檔案總管關聯改變了
+    Start-Sleep -Milliseconds 500
+    return ((Get-EffectiveProgId $ext) -eq $progId)
+}
+
+# 直接問 Windows：現在點兩下這種檔案，實際會用哪個程式登記開啟
+function Get-EffectiveProgId([string]$ext) {
+    if (-not ('OneClick.Assoc' -as [type])) {
+        Add-Type -Namespace OneClick -Name Assoc -MemberDefinition @"
+[DllImport("shlwapi.dll", CharSet = CharSet.Unicode)] public static extern int AssocQueryString(int flags, int str, string assoc, string extra, System.Text.StringBuilder o, ref uint n);
+[DllImport("shell32.dll")] public static extern void SHChangeNotify(int e, int f, IntPtr a, IntPtr b);
+"@
+    }
+    $n = [uint32]1024; $sb = New-Object System.Text.StringBuilder 1024
+    if ([OneClick.Assoc]::AssocQueryString(0, 20, $ext, $null, $sb, [ref]$n) -ne 0) { return $null }
+    return $sb.ToString()
 }
 
 # 跳出 Windows 的「選擇開啟方式」視窗（Windows 自己的程式，選「一律」會正式改掉預設值）

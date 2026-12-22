@@ -59,7 +59,7 @@ $Catalog = @(
     # ---------------- ② 系統設定 ----------------
     @{ Id = 'defaults';    Cat = 2; Order = 50; Func = 'Set-DefaultApps';        Presets = 'new'; Icon = 0xE7AC; Est = 1
        Label = '預設程式';                Sub = '網頁 Chrome・PDF Acrobat・壓縮檔 Bandizip'
-       Tip = 'Windows 不允許程式直接改，會自動打開設定頁，你只要按「設為預設值」，工具會立刻檢查。' },
+       Tip = '壓縮檔會自動改好。瀏覽器和 PDF 受 Windows 保護，會打開設定畫面讓你按一下，工具會立刻檢查。' },
     @{ Id = 'power';       Cat = 2; Order = 51; Func = 'Set-PowerPlan';          Presets = 'new'; Icon = 0xE7E8; Est = 1
        Label = '電源設定';                Sub = '平衡・關閉顯示器永不・睡眠永不'
        Tip = '電池與一般電源都一樣，桌機也一併設定。' },
