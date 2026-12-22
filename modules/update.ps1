@@ -7,7 +7,8 @@ $UpdateDefaultOn = '^(Google\.Chrome|Microsoft\.Edge|Mozilla\.Firefox|Adobe\.Acr
                    'TeamViewer\.|AnyDesk|Microsoft\.Teams|Microsoft\.OneDrive|Microsoft\.Outlook|Zoom\.|LINE\.|XPFCC4CD725961|' +
                    'VideoLAN\.VLC|Notepad\+\+)'
 # 不列出來：Office 2019 是大量授權版，用 winget 更新會換成別的版本；它有自己的更新機制
-$UpdateSkip = '^Microsoft\.Office$|^Microsoft\.Office\.|^Microsoft\.OfficeDeploymentTool'
+# 舊版 Teams（Classic）已經停產，下載點也關閉了，更新一定失敗
+$UpdateSkip = '^Microsoft\.Office$|^Microsoft\.Office\.|^Microsoft\.OfficeDeploymentTool|^Microsoft\.Teams\.Classic$'
 
 # 把 winget upgrade 的文字表格轉成清單。
 # 名稱可能有空白和中文，所以從右邊往左認：來源、可用版本、目前版本、識別碼
@@ -47,7 +48,8 @@ function Update-App($u) {
                             '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity')
     switch ('0x{0:X8}' -f $code) {
         '0x00000000' { Ok "$($u.Name) 更新完成"; $script:UpdatedIds += $u.Id; return }
-        '0x8A15002B' { Ok "$($u.Name) 已經是最新版"; return }
+        # 掃描時有新版，但新版的安裝方式跟電腦上裝的不同，winget 不會套用
+        '0x8A15002B' { Warn "$($u.Name) 沒有更新：有新版 $($u.New)，但跟目前安裝的版本類型不同，請到官方網站下載安裝"; return }
         '0x8A150109' { Warn "$($u.Name) 已更新，要重新開機才會完成"; $script:NeedReboot = $true; return }
         '0x8A150101' { Fail "$($u.Name) 正在使用中，請關閉後再更新"; return }
         '0x8A150103' { Fail "$($u.Name) 的檔案正在使用中，請關閉後再更新"; return }
