@@ -32,51 +32,51 @@ $Catalog = @(
 
     # ---------------- ③ 清除與重設（先清除，再做設定） ----------------
     @{ Id = 'browserprofiles'; Cat = 3; Order = 30; Func = 'Clear-BrowserProfiles'; Presets = 'handover'; Icon = 0xE77B; Est = 1; UserData = $true
-       Label = '瀏覽器設定檔與帳號';      Sub = 'Chrome / Edge 只留預設設定檔，並登出帳號'
+       Label = '瀏覽器設定檔與帳號';      Sub = '登出帳號，只留預設設定檔'
        Tip = '其他設定檔全部刪除，預設設定檔裡登入的帳號登出（同時會清除 Cookie 與自動填入）。書籤、存在這台電腦的密碼、擴充功能保留。會強制關閉瀏覽器。' },
     @{ Id = 'browserdata'; Cat = 3; Order = 31; Func = 'Clear-BrowserData';      Presets = 'handover'; Icon = 0xE774; Est = 1; UserData = $true
-       Label = '瀏覽紀錄、Cookie、快取';   Sub = '不動密碼、書籤、擴充功能'
+       Label = '瀏覽紀錄、Cookie、快取';   Sub = '保留密碼、書籤、擴充功能'
        Tip = 'Chrome / Edge 刪除瀏覽紀錄、Cookie、快取、下載紀錄、自動填入、網站設定。' },
     @{ Id = 'search';      Cat = 3; Order = 32; Func = 'Clear-SearchHistory';    Presets = 'handover'; Icon = 0xE721; Est = 1; UserData = $true
-       Label = '搜尋紀錄';                Sub = '清除裝置搜尋歷程記錄（功能維持開啟）'
+       Label = '搜尋紀錄';                Sub = '只清除紀錄，功能維持開啟'
        Tip = '只清除已存的搜尋紀錄，「搜尋歷程記錄」設定維持開啟。' },
     @{ Id = 'startmenu';   Cat = 3; Order = 33; Func = 'Reset-StartMenu';        Presets = 'handover'; Icon = 0xE8FC; Est = 1; UserData = $true
-       Label = '開始功能表重設';          Sub = '釘選改成 Office 全套＋常用工具・清空建議檔案'
+       Label = '開始功能表重設';          Sub = '釘選改回公司版，清空建議'
        Tip = '釘選：Edge、Word、Excel、PowerPoint、Outlook、檔案總管、設定、Microsoft Store、相片、小算盤、時鐘、記事本、小畫家、剪取工具（Windows 11 24H2 以上，只套用一次，之後可自己調整）。「顯示最近新增的應用程式」與建議設定維持不變。' },
     @{ Id = 'explorer';    Cat = 3; Order = 34; Func = 'Reset-ExplorerHistory';  Presets = 'handover'; Icon = 0xE8B7; Est = 1; UserData = $true; Explorer = $true
-       Label = '檔案總管、快速存取重設';   Sub = '最近使用的檔案、歷程記錄、資料夾選項'
+       Label = '檔案總管、快速存取重設';   Sub = '最近使用的檔案、資料夾選項'
        Tip = '資料夾選項還原預設、清除最近使用的檔案與歷程記錄、快速存取恢復預設釘選。' },
     @{ Id = 'network';     Cat = 3; Order = 35; Func = 'Clear-NetworkDrives';    Presets = 'handover'; Icon = 0xE8CE; Est = 1; UserData = $true
-       Label = '網路位置、網路磁碟機';     Sub = '刪除網路位置・中斷網路磁碟機'
+       Label = '網路位置、網路磁碟機';     Sub = '中斷連線並移除網路位置'
        Tip = '刪除「本機」底下的網路位置，中斷所有網路磁碟機。' },
     @{ Id = 'downloads';   Cat = 3; Order = 36; Func = 'Move-DownloadsToRecycle'; Presets = 'handover'; Icon = 0xE896; Est = 1; UserData = $true
-       Label = '下載資料夾';              Sub = '內容全部移到資源回收筒'
+       Label = '下載資料夾';              Sub = '內容移到資源回收筒'
        Tip = '「下載」資料夾內容全部移到資源回收筒。' },
     @{ Id = 'recyclebin';  Cat = 3; Order = 37; Func = 'Clear-RecycleBinAll';    Presets = 'handover'; Icon = 0xE74D; Est = 1; UserData = $true
-       Label = '清空資源回收筒';          Sub = '無法復原'
+       Label = '清空資源回收筒';          Sub = '清空後無法復原'
        Tip = '清空資源回收筒，無法復原。' },
 
     # ---------------- ② 系統設定 ----------------
     @{ Id = 'defaults';    Cat = 2; Order = 50; Func = 'Set-DefaultApps';        Presets = 'new'; Icon = 0xE7AC; Est = 1
-       Label = '預設程式';                Sub = '網頁 Chrome・PDF Acrobat・壓縮檔 Bandizip'
+       Label = '預設程式';                Sub = 'Chrome、Acrobat、Bandizip'
        Tip = '壓縮檔會自動改好。瀏覽器和 PDF 受 Windows 保護，會打開設定畫面讓你按一下，工具會立刻檢查。' },
     @{ Id = 'power';       Cat = 2; Order = 51; Func = 'Set-PowerPlan';          Presets = 'new'; Icon = 0xE7E8; Est = 1
-       Label = '電源設定';                Sub = '平衡・關閉顯示器永不・睡眠永不'
+       Label = '電源設定';                Sub = '螢幕與睡眠都設為永不'
        Tip = '電池與一般電源都一樣，桌機也一併設定。' },
     @{ Id = 'startup';     Cat = 2; Order = 52; Func = 'Disable-StartupApps';    Presets = 'new'; Icon = 0xE768; Est = 1
-       Label = '停用開機啟動';            Sub = '只保留防毒・可在工作管理員重新啟用'
+       Label = '停用開機啟動';            Sub = '只保留防毒'
        Tip = '跟工作管理員的「停用」一樣，可以再重新啟用。' },
     @{ Id = 'taskbar';     Cat = 2; Order = 53; Func = 'Set-Taskbar';            Presets = 'new,handover'; Icon = 0xE8A9; Est = 1; UserData = $true; Explorer = $true
-       Label = '工作列整理';              Sub = '只保留開始、搜尋、檔案總管、Chrome'
+       Label = '工作列整理';              Sub = '只留檔案總管與 Chrome'
        Tip = '只保留開始、搜尋、檔案總管、Google Chrome。' },
     @{ Id = 'taskbarleft'; Cat = 2; Order = 54; Func = 'Set-TaskbarLeft';        Presets = 'new,handover'; Icon = 0xE8E4; Est = 1; UserData = $true; Explorer = $true
-       Label = '工作列靠左';              Sub = '工作列圖示對齊：靠左（Windows 11）'
+       Label = '工作列靠左';              Sub = '圖示靠左對齊'
        Tip = '等同「設定 > 個人化 > 工作列 > 工作列行為 > 工作列對齊」選「靠左」。Windows 10 本來就靠左，會自動略過。' },
     @{ Id = 'classicmenu'; Cat = 2; Order = 55; Func = 'Set-ClassicContextMenu'; Presets = 'new'; Icon = 0xE700; Est = 1; UserData = $true; Explorer = $true
-       Label = '傳統右鍵選單';            Sub = '右鍵直接顯示完整選單，不用再按「顯示其他選項」（Windows 11）'
+       Label = '傳統右鍵選單';            Sub = '右鍵直接顯示完整選單'
        Tip = 'Windows 11 的右鍵選單改回 Windows 10 樣式。Windows 10 本來就是這樣，會自動略過。' },
     @{ Id = 'desktop';     Cat = 2; Order = 90; Func = 'Set-Desktop';            Presets = 'new,handover'; Icon = 0xE7F8; Est = 1; UserData = $true
-       Label = '整理桌面';                Sub = '固定順序排列・其他捷徑丟到資源回收筒'
+       Label = '整理桌面';                Sub = '固定順序，移除多餘捷徑'
        Tip = '資源回收筒、本機、控制台、Chrome、LINE、Word、Excel、Acrobat、TeamViewer、Bandizip。檔案和資料夾不動。' }
 )
 

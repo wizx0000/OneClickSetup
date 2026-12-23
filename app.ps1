@@ -59,348 +59,217 @@ $OsBuild = [int](Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVe
 $OsName  = ($osInfo.Caption -replace '^Microsoft\s+', '')
 
 # ---------------- 介面 ----------------
-[xml]$xaml = @'
+$xamlText = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="一鍵安裝與設定" Width="1120" Height="760" MinWidth="980" MinHeight="660"
+        Title="一鍵安裝與設定" Width="1240" Height="760" MinWidth="1020" MinHeight="600"
         WindowStartupLocation="CenterScreen" UseLayoutRounding="True" SnapsToDevicePixels="True"
         FontFamily="Segoe UI Variable Text, Segoe UI, Microsoft JhengHei UI" FontSize="14"
-        Background="{DynamicResource WinBg}" Foreground="{DynamicResource Text}">
+        Background="{DynamicResource WinBg}" Foreground="{DynamicResource Ink}">
   <Window.Resources>
     <FontFamily x:Key="Icons">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
 
-    <Style x:Key="CardBox" TargetType="Border">
-      <Setter Property="Background" Value="{DynamicResource Card}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource Stroke}"/>
-      <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="CornerRadius" Value="12"/>
+    <!-- 各種按鈕只差圓角和顏色 -->
+    <Style x:Key="Big" TargetType="Button">
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="Height" Value="48"/><Setter Property="FontSize" Value="15"/>
+      <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Background" Value="{DynamicResource Acc}"/><Setter Property="Foreground" Value="{DynamicResource AccInk}"/>
+      <Setter Property="Template"><Setter.Value>@@T13@@</Setter.Value></Setter>
     </Style>
-
-    <Style x:Key="BtnBase" TargetType="Button">
-      <Setter Property="Cursor" Value="Hand"/>
-      <Setter Property="Padding" Value="18,9"/>
-      <Setter Property="FontSize" Value="14"/>
-      <Setter Property="Template">
-        <Setter.Value>
-          <ControlTemplate TargetType="Button">
-            <Border x:Name="b" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                    BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="{TemplateBinding Padding}">
-              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-            </Border>
-            <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Opacity" Value="0.86"/></Trigger>
-              <Trigger Property="IsPressed" Value="True"><Setter TargetName="b" Property="Opacity" Value="0.72"/></Trigger>
-              <Trigger Property="IsEnabled" Value="False"><Setter TargetName="b" Property="Opacity" Value="0.4"/></Trigger>
-            </ControlTemplate.Triggers>
-          </ControlTemplate>
-        </Setter.Value>
-      </Setter>
+    <Style x:Key="Quiet" TargetType="Button" BasedOn="{StaticResource Big}">
+      <Setter Property="Background" Value="{DynamicResource Well}"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/>
     </Style>
-    <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource BtnBase}">
-      <Setter Property="Background" Value="{DynamicResource Accent}"/>
-      <Setter Property="Foreground" Value="{DynamicResource AccentText}"/>
-      <Setter Property="BorderThickness" Value="0"/>
-      <Setter Property="FontWeight" Value="SemiBold"/>
-      <Setter Property="Padding" Value="28,10"/>
+    <Style x:Key="Outline" TargetType="Button">
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="Padding" Value="12,9"/><Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Line2}"/><Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="HorizontalContentAlignment" Value="Left"/>
+      <Setter Property="Template"><Setter.Value>@@T10@@</Setter.Value></Setter>
     </Style>
-    <Style x:Key="Secondary" TargetType="Button" BasedOn="{StaticResource BtnBase}">
-      <Setter Property="Background" Value="{DynamicResource CardSolid}"/>
-      <Setter Property="Foreground" Value="{DynamicResource Text}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource StrokeStrong}"/>
-      <Setter Property="BorderThickness" Value="1"/>
-    </Style>
-    <Style x:Key="Danger" TargetType="Button" BasedOn="{StaticResource Secondary}">
-      <Setter Property="Foreground" Value="{DynamicResource Err}"/>
-    </Style>
-    <Style x:Key="Link" TargetType="Button" BasedOn="{StaticResource BtnBase}">
-      <Setter Property="Background" Value="Transparent"/>
-      <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
-      <Setter Property="BorderThickness" Value="0"/>
-      <Setter Property="Padding" Value="6,3"/>
-      <Setter Property="FontSize" Value="12.5"/>
+    <Style x:Key="Link" TargetType="Button">
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="Padding" Value="4,3"/><Setter Property="FontSize" Value="12.5"/>
+      <Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="{DynamicResource Acc}"/><Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Template"><Setter.Value>@@T5@@</Setter.Value></Setter>
     </Style>
     <Style x:Key="Nav" TargetType="Button">
-      <Setter Property="Cursor" Value="Hand"/>
-      <Setter Property="Background" Value="Transparent"/>
-      <Setter Property="Foreground" Value="{DynamicResource Text}"/>
-      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-      <Setter Property="Template">
-        <Setter.Value>
-          <ControlTemplate TargetType="Button">
-            <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="8" Padding="10,8">
-              <ContentPresenter HorizontalAlignment="Stretch"/>
-            </Border>
-            <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="{DynamicResource CardHover}"/></Trigger>
-              <Trigger Property="IsEnabled" Value="False"><Setter TargetName="b" Property="Opacity" Value="0.45"/></Trigger>
-            </ControlTemplate.Triggers>
-          </ControlTemplate>
-        </Setter.Value>
-      </Setter>
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="Padding" Value="12,11"/><Setter Property="Margin" Value="0,0,0,3"/>
+      <Setter Property="Background" Value="Transparent"/><Setter Property="BorderThickness" Value="0"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="Template"><Setter.Value>@@T11@@</Setter.Value></Setter>
     </Style>
-    <Style x:Key="Switch" TargetType="CheckBox">
-      <Setter Property="Template">
-        <Setter.Value>
-          <ControlTemplate TargetType="CheckBox">
-            <Grid Width="40" Height="20" Background="Transparent">
-              <Border x:Name="track" CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource ToggleOff}" Background="Transparent"/>
-              <Ellipse x:Name="knob" Width="12" Height="12" Fill="{DynamicResource ToggleOff}" HorizontalAlignment="Left" Margin="4,0,0,0"/>
-            </Grid>
-            <ControlTemplate.Triggers>
-              <Trigger Property="IsChecked" Value="True">
-                <Setter TargetName="track" Property="Background" Value="{DynamicResource Accent}"/>
-                <Setter TargetName="track" Property="BorderBrush" Value="{DynamicResource Accent}"/>
-                <Setter TargetName="knob" Property="Fill" Value="{DynamicResource AccentText}"/>
-                <Setter TargetName="knob" Property="Margin" Value="24,0,0,0"/>
-              </Trigger>
-            </ControlTemplate.Triggers>
-          </ControlTemplate>
-        </Setter.Value>
-      </Setter>
+    <Style x:Key="Tile" TargetType="Button">
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="Padding" Value="14"/><Setter Property="Height" Value="112"/><Setter Property="Margin" Value="5"/>
+      <Setter Property="BorderThickness" Value="1"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="VerticalContentAlignment" Value="Stretch"/>
+      <Setter Property="Template"><Setter.Value>@@T14@@</Setter.Value></Setter>
+    </Style>
+    <Style x:Key="Row" TargetType="Button">
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="Padding" Value="2,11,4,11"/><Setter Property="Margin" Value="0,0,26,0"/>
+      <Setter Property="Background" Value="Transparent"/><Setter Property="BorderBrush" Value="{DynamicResource Line}"/><Setter Property="BorderThickness" Value="0,0,0,1"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="Template"><Setter.Value>@@T0@@</Setter.Value></Setter>
     </Style>
     <Style TargetType="ScrollBar">
-      <Setter Property="Width" Value="10"/>
-      <Setter Property="MinWidth" Value="10"/>
-      <Setter Property="Template">
-        <Setter.Value>
-          <ControlTemplate TargetType="ScrollBar">
-            <Track x:Name="PART_Track" IsDirectionReversed="True">
-              <Track.Thumb>
-                <Thumb>
-                  <Thumb.Template>
-                    <ControlTemplate TargetType="Thumb">
-                      <Border CornerRadius="3" Margin="2,2,2,2" Background="{DynamicResource ToggleOff}" Opacity="0.5"/>
-                    </ControlTemplate>
-                  </Thumb.Template>
-                </Thumb>
-              </Track.Thumb>
-            </Track>
-          </ControlTemplate>
-        </Setter.Value>
-      </Setter>
+      <Setter Property="Width" Value="10"/><Setter Property="MinWidth" Value="10"/>
+      <Setter Property="Template"><Setter.Value>
+        <ControlTemplate TargetType="ScrollBar">
+          <Track x:Name="PART_Track" IsDirectionReversed="True"><Track.Thumb><Thumb><Thumb.Template>
+            <ControlTemplate TargetType="Thumb"><Border CornerRadius="3" Margin="2" Background="{DynamicResource Ink3}" Opacity="0.4"/></ControlTemplate>
+          </Thumb.Template></Thumb></Track.Thumb></Track>
+        </ControlTemplate>
+      </Setter.Value></Setter>
     </Style>
   </Window.Resources>
 
   <Grid>
     <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="244"/>
-      <ColumnDefinition/>
+      <ColumnDefinition Width="226"/><ColumnDefinition/><ColumnDefinition Width="318"/>
     </Grid.ColumnDefinitions>
 
-    <!-- 側欄 -->
-    <Border Grid.Column="0" Background="{DynamicResource SideBg}" BorderBrush="{DynamicResource Stroke}" BorderThickness="0,0,1,0">
-      <DockPanel Margin="12,16,12,14">
-        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="8,0,0,18">
-          <Border Width="28" Height="28" CornerRadius="8" Background="{DynamicResource AccentGrad}">
-            <TextBlock Text="&#xE896;" FontFamily="{StaticResource Icons}" Foreground="White" FontSize="14"
-                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
-          </Border>
-          <TextBlock Text="一鍵安裝與設定" FontSize="15" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center"/>
-        </StackPanel>
-        <StackPanel DockPanel.Dock="Bottom">
-          <Border Style="{StaticResource CardBox}" Padding="12,10" CornerRadius="10">
-            <StackPanel>
-              <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                <Ellipse x:Name="NetDot" Width="7" Height="7" Margin="0,0,7,0" VerticalAlignment="Center"/>
-                <TextBlock x:Name="NetText" FontSize="12" Foreground="{DynamicResource Text2}"/>
-              </StackPanel>
-              <TextBlock x:Name="MachineText" FontSize="12" Foreground="{DynamicResource Text2}" LineHeight="20" TextWrapping="Wrap"/>
-            </StackPanel>
-          </Border>
-          <Button x:Name="BtnTheme" Style="{StaticResource Nav}" Margin="0,8,0,0">
-            <StackPanel Orientation="Horizontal">
-              <TextBlock x:Name="ThemeIcon" FontFamily="{StaticResource Icons}" FontSize="15" VerticalAlignment="Center" Foreground="{DynamicResource Text2}"/>
-              <TextBlock x:Name="ThemeText" Margin="10,0,0,0" FontSize="13" Foreground="{DynamicResource Text2}" VerticalAlignment="Center"/>
-            </StackPanel>
-          </Button>
-        </StackPanel>
+    <!-- 左：這台電腦、四個分類、快速選擇 -->
+    <DockPanel Margin="14,14,14,16">
+      <StackPanel DockPanel.Dock="Top" Margin="10,0,10,20">
+        <TextBlock x:Name="PcName" FontSize="21" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+        <TextBlock x:Name="PcInfo" FontSize="12.5" LineHeight="19" Margin="0,2,0,0" Foreground="{DynamicResource Ink2}" TextTrimming="CharacterEllipsis"/>
+      </StackPanel>
+      <StackPanel DockPanel.Dock="Bottom" Margin="6,0,6,0">
+        <Button x:Name="BtnLastLog" Style="{StaticResource Link}" HorizontalAlignment="Left" Visibility="Collapsed" Content="儲存上次的紀錄到桌面"/>
+        <Button x:Name="BtnTheme" Style="{StaticResource Link}" HorizontalAlignment="Left" Foreground="{DynamicResource Ink2}">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock x:Name="ThemeIcon" FontFamily="{StaticResource Icons}" FontSize="13" VerticalAlignment="Center"/>
+            <TextBlock x:Name="ThemeText" Margin="9,0,0,0" VerticalAlignment="Center"/>
+          </StackPanel>
+        </Button>
+        <TextBlock x:Name="Foot" FontSize="12.5" Margin="4,3,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Ink3}"/>
+      </StackPanel>
+      <StackPanel>
         <StackPanel x:Name="NavPanel"/>
+        <StackPanel x:Name="QuickPanel" Margin="10,20,10,0">
+          <TextBlock Text="快速選擇" FontSize="12.5" Margin="0,0,0,8" Foreground="{DynamicResource Ink3}"/>
+        </StackPanel>
+      </StackPanel>
+    </DockPanel>
+
+    <!-- 中：選擇項目 -->
+    <ScrollViewer x:Name="PickView" Grid.Column="1" VerticalScrollBarVisibility="Auto">
+      <StackPanel Margin="26,12,26,26">
+        <DockPanel Margin="0,0,0,18">
+          <Button x:Name="BtnScan" DockPanel.Dock="Right" Style="{StaticResource Outline}" Padding="18,9" Content="檢查更新" VerticalAlignment="Center" Visibility="Collapsed"/>
+          <StackPanel>
+            <TextBlock x:Name="PageTitle" FontSize="25" FontWeight="SemiBold"/>
+            <TextBlock x:Name="PageSub" Margin="0,3,12,0" TextWrapping="Wrap" Foreground="{DynamicResource Ink2}"/>
+          </StackPanel>
+        </DockPanel>
+        <Border x:Name="Banner" CornerRadius="12" Padding="16,12" Margin="0,0,0,18" Background="{DynamicResource BadSoft}" Visibility="Collapsed">
+          <TextBlock x:Name="BannerText" FontSize="13" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource Bad}"/>
+        </Border>
+        <ProgressBar x:Name="ScanBar" Height="4" Visibility="Collapsed" Margin="0,0,0,18" BorderThickness="0"
+                     Background="{DynamicResource Well}" Foreground="{DynamicResource Acc}"/>
+        <Grid x:Name="Pages"/>
+      </StackPanel>
+    </ScrollViewer>
+
+    <!-- 中：執行中 -->
+    <DockPanel x:Name="RunView" Grid.Column="1" Margin="26,12,26,26" Visibility="Collapsed">
+      <StackPanel DockPanel.Dock="Top">
+        <TextBlock x:Name="LiveKicker" Foreground="{DynamicResource Ink2}"/>
+        <TextBlock x:Name="LiveTitle" FontSize="32" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+        <TextBlock x:Name="LiveSub" Margin="0,3,0,0" Foreground="{DynamicResource Ink2}" TextTrimming="CharacterEllipsis"/>
+        <UniformGrid x:Name="Meter" Rows="1" Height="10" Margin="-2,24,-2,10"/>
+        <TextBlock x:Name="LiveNums" FontSize="13" Margin="0,0,0,20" Foreground="{DynamicResource Ink2}"/>
+      </StackPanel>
+      <Border Background="{DynamicResource Pane}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="14" Padding="18,12,8,12">
+        <ScrollViewer x:Name="LogScroll" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="LogPanel" Margin="0,0,8,0"/></ScrollViewer>
+      </Border>
+    </DockPanel>
+
+    <!-- 右：執行單 -->
+    <Border Grid.Column="2" Background="{DynamicResource SheetPane}" BorderBrush="{DynamicResource Line}" BorderThickness="1,1,0,0" CornerRadius="14,0,0,0">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Margin="22,18,22,12">
+          <TextBlock x:Name="QTitle" FontSize="15" FontWeight="SemiBold"/>
+          <TextBlock x:Name="QSub" FontSize="12.5" Margin="0,2,0,0" Foreground="{DynamicResource Ink2}"/>
+        </StackPanel>
+        <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="22,16,22,20">
+          <StackPanel>
+            <TextBlock x:Name="GoAsk" FontSize="13" LineHeight="20" Margin="0,0,0,11" TextWrapping="Wrap"/>
+            <Grid>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+              <Button x:Name="BtnCancel" Style="{StaticResource Quiet}" Content="取消" Width="72" Margin="0,0,8,0"/>
+              <Button x:Name="BtnGo" Grid.Column="1" Style="{StaticResource Big}"/>
+            </Grid>
+            <Button x:Name="BtnStop" Style="{StaticResource Quiet}" Content="做完這項就停止"/>
+            <Button x:Name="BtnLogs" Style="{StaticResource Quiet}" Content="儲存紀錄到桌面" Margin="0,0,0,8"/>
+            <Button x:Name="BtnBack" Style="{StaticResource Big}" Content="回到選擇畫面"/>
+          </StackPanel>
+        </Border>
+        <ScrollViewer x:Name="QScroll" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="QPanel" Margin="22,0,12,12"/></ScrollViewer>
       </DockPanel>
     </Border>
 
-    <!-- 主區 -->
-    <Grid Grid.Column="1">
-      <!-- 畫面一：選擇 -->
-      <Grid x:Name="SelectPage">
-        <Grid.RowDefinitions>
-          <RowDefinition/>
-          <RowDefinition Height="Auto"/>
-        </Grid.RowDefinitions>
-        <ScrollViewer x:Name="SelectScroll" VerticalScrollBarVisibility="Auto">
-          <StackPanel x:Name="SelectStack" Margin="30,24,30,24"/>
-        </ScrollViewer>
-        <Border Grid.Row="1" Background="{DynamicResource SideBg}" BorderBrush="{DynamicResource Stroke}" BorderThickness="0,1,0,0" Padding="30,14">
-          <DockPanel>
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-              <Button x:Name="BtnNone" Style="{StaticResource Secondary}" Content="全部取消" Margin="0,0,10,0"/>
-              <Button x:Name="BtnStart" Style="{StaticResource Primary}" Content="開始執行"/>
-            </StackPanel>
-            <TextBlock x:Name="SelInfo" VerticalAlignment="Center" Foreground="{DynamicResource Text2}" FontSize="13"/>
-          </DockPanel>
-        </Border>
-      </Grid>
-
-      <!-- 軟體更新 -->
-      <Grid x:Name="UpdatePage" Visibility="Collapsed">
-        <Grid.RowDefinitions>
-          <RowDefinition/>
-          <RowDefinition Height="Auto"/>
-        </Grid.RowDefinitions>
-        <ScrollViewer x:Name="UpdateScroll" VerticalScrollBarVisibility="Auto">
-          <StackPanel Margin="30,24,30,24">
-            <DockPanel Margin="0,0,0,18">
-              <Button x:Name="BtnScan" DockPanel.Dock="Right" Style="{StaticResource Secondary}" Content="檢查更新" VerticalAlignment="Center"/>
-              <StackPanel>
-                <TextBlock Text="軟體更新" FontSize="22" FontWeight="SemiBold"/>
-                <TextBlock x:Name="UpdateSub" FontSize="13" Margin="0,4,12,0" TextWrapping="Wrap" Foreground="{DynamicResource Text2}"/>
-              </StackPanel>
-            </DockPanel>
-            <ProgressBar x:Name="ScanBar" Height="4" IsIndeterminate="False" Visibility="Collapsed" Margin="0,0,0,18"
-                         BorderThickness="0" Background="{DynamicResource Track}" Foreground="{DynamicResource Accent}"/>
-            <StackPanel x:Name="UpdateStack"/>
-          </StackPanel>
-        </ScrollViewer>
-        <Border Grid.Row="1" Background="{DynamicResource SideBg}" BorderBrush="{DynamicResource Stroke}" BorderThickness="0,1,0,0" Padding="30,14">
-          <DockPanel>
-            <Button x:Name="BtnUpdate" DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="更新選取的軟體"/>
-            <TextBlock x:Name="UpdateInfo" VerticalAlignment="Center" Foreground="{DynamicResource Text2}" FontSize="13"/>
-          </DockPanel>
-        </Border>
-      </Grid>
-
-      <!-- 畫面二：執行中 -->
-      <Grid x:Name="RunPage" Visibility="Collapsed" Margin="30,24,30,24">
-        <Grid.RowDefinitions>
-          <RowDefinition Height="Auto"/>
-          <RowDefinition/>
-        </Grid.RowDefinitions>
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="1.05*"/>
-          <ColumnDefinition/>
-        </Grid.ColumnDefinitions>
-
-        <Border Grid.ColumnSpan="2" Style="{StaticResource CardBox}" CornerRadius="14" Padding="22,18" Margin="0,0,0,16">
-          <DockPanel>
-            <Grid DockPanel.Dock="Left" Width="92" Height="92" Margin="0,0,24,0">
-              <Ellipse Stroke="{DynamicResource Track}" StrokeThickness="8"/>
-              <Ellipse x:Name="RingArc" Stroke="{DynamicResource AccentGrad}" StrokeThickness="8" StrokeDashCap="Round"
-                       StrokeStartLineCap="Round" StrokeEndLineCap="Round" RenderTransformOrigin="0.5,0.5">
-                <Ellipse.RenderTransform><RotateTransform Angle="-90"/></Ellipse.RenderTransform>
-              </Ellipse>
-              <TextBlock x:Name="RingText" FontSize="20" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-            </Grid>
-            <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="20,0,0,0">
-              <Button x:Name="BtnStop" Style="{StaticResource Danger}" Content="停止" MinWidth="128"/>
-              <Button x:Name="BtnBack" Style="{StaticResource Primary}" Content="回到選擇畫面" MinWidth="128" Visibility="Collapsed"/>
-              <Button x:Name="BtnLogs" Style="{StaticResource Link}" Content="儲存紀錄到桌面" Margin="0,8,0,0"/>
-            </StackPanel>
-            <StackPanel VerticalAlignment="Center">
-              <TextBlock x:Name="HeroTitle" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-              <TextBlock x:Name="HeroSub" Foreground="{DynamicResource Text2}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"/>
-              <Grid Height="6" Margin="0,12,0,0">
-                <Border CornerRadius="3" Background="{DynamicResource Track}"/>
-                <Border x:Name="BarFill" CornerRadius="3" HorizontalAlignment="Left" Background="{DynamicResource AccentGrad}" Width="0"/>
-              </Grid>
-              <TextBlock x:Name="HeroMeta" Margin="0,10,0,0" Foreground="{DynamicResource Text2}" FontSize="12.5"/>
-            </StackPanel>
-          </DockPanel>
-        </Border>
-
-        <Border Grid.Row="1" Style="{StaticResource CardBox}" CornerRadius="14" Padding="16,14,8,10" Margin="0,0,8,0">
-          <DockPanel>
-            <DockPanel DockPanel.Dock="Top" Margin="0,0,8,8">
-              <TextBlock DockPanel.Dock="Right" Text="按「停止」會做完目前這項才停" FontSize="12" Foreground="{DynamicResource Text3}" VerticalAlignment="Center"/>
-              <TextBlock Text="步驟" FontWeight="SemiBold"/>
-            </DockPanel>
-            <ScrollViewer x:Name="StepsScroll" VerticalScrollBarVisibility="Auto">
-              <StackPanel x:Name="StepsPanel"/>
-            </ScrollViewer>
-          </DockPanel>
-        </Border>
-
-        <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource CardBox}" CornerRadius="14" Padding="16,14,14,14" Margin="8,0,0,0">
-          <DockPanel>
-            <TextBlock DockPanel.Dock="Top" Text="詳細紀錄" FontWeight="SemiBold" Margin="0,0,0,8"/>
-            <Border Background="{DynamicResource Console}" BorderBrush="{DynamicResource Stroke}" BorderThickness="1" CornerRadius="10" Padding="12,8">
-              <ScrollViewer x:Name="LogScroll" VerticalScrollBarVisibility="Auto">
-                <StackPanel x:Name="LogPanel"/>
-              </ScrollViewer>
-            </Border>
-          </DockPanel>
-        </Border>
-      </Grid>
-    </Grid>
-
-    <!-- 確認卡片 -->
-    <Grid x:Name="Sheet" Grid.ColumnSpan="2" Visibility="Collapsed" Background="{DynamicResource Scrim}">
-      <Border Width="470" Background="{DynamicResource SheetBg}" CornerRadius="14" BorderBrush="{DynamicResource StrokeStrong}"
-              BorderThickness="1" HorizontalAlignment="Center" VerticalAlignment="Center">
-        <Border.Effect><DropShadowEffect BlurRadius="40" ShadowDepth="8" Opacity="0.3"/></Border.Effect>
-        <StackPanel>
-          <StackPanel Margin="26,24,26,18">
-            <Border x:Name="SheetIconBg" Width="42" Height="42" CornerRadius="11" HorizontalAlignment="Left" Margin="0,0,0,14">
-              <TextBlock x:Name="SheetIcon" FontFamily="{StaticResource Icons}" FontSize="20" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-            </Border>
-            <TextBlock x:Name="SheetTitle" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,8"/>
-            <TextBlock x:Name="SheetText" Foreground="{DynamicResource Text2}" TextWrapping="Wrap" LineHeight="22"/>
-            <Border x:Name="SheetDetailBox" Background="{DynamicResource Track}" CornerRadius="8" Padding="12,10" Margin="0,14,0,0">
-              <TextBlock x:Name="SheetDetail" TextWrapping="Wrap" FontSize="12.5"/>
-            </Border>
-          </StackPanel>
-          <Border Background="{DynamicResource SideBg}" BorderBrush="{DynamicResource Stroke}" BorderThickness="0,1,0,0" CornerRadius="0,0,14,14" Padding="26,14">
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-              <Button x:Name="SheetNo" Style="{StaticResource Secondary}" Margin="0,0,10,0"/>
-              <Button x:Name="SheetYes" Style="{StaticResource Primary}"/>
-            </StackPanel>
+    <!-- 確認卡片（執行途中需要決定時） -->
+    <Grid x:Name="Sheet" Grid.ColumnSpan="3" Visibility="Collapsed" Background="{DynamicResource Scrim}">
+      <Border Width="470" Background="{DynamicResource Solid}" CornerRadius="16" BorderBrush="{DynamicResource Line2}" BorderThickness="1"
+              HorizontalAlignment="Center" VerticalAlignment="Center">
+        <Border.Effect><DropShadowEffect BlurRadius="44" ShadowDepth="10" Opacity="0.32"/></Border.Effect>
+        <StackPanel Margin="26,24,26,22">
+          <Border x:Name="SheetIconBg" Width="42" Height="42" CornerRadius="21" HorizontalAlignment="Left" Margin="0,0,0,14">
+            <TextBlock x:Name="SheetIcon" FontFamily="{StaticResource Icons}" FontSize="19" HorizontalAlignment="Center" VerticalAlignment="Center"/>
           </Border>
+          <TextBlock x:Name="SheetTitle" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,7"/>
+          <TextBlock x:Name="SheetText" Foreground="{DynamicResource Ink2}" TextWrapping="Wrap" LineHeight="22"/>
+          <Border x:Name="SheetDetailBox" Background="{DynamicResource Well}" CornerRadius="10" Padding="14,11" Margin="0,14,0,0">
+            <TextBlock x:Name="SheetDetail" TextWrapping="Wrap" FontSize="13" LineHeight="20"/>
+          </Border>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,22,0,0">
+            <Button x:Name="SheetNo" Style="{StaticResource Quiet}" Height="42" Padding="22,0" FontSize="14" Margin="0,0,8,0"/>
+            <Button x:Name="SheetYes" Style="{StaticResource Big}" Height="42" Padding="26,0" FontSize="14"/>
+          </StackPanel>
         </StackPanel>
       </Border>
     </Grid>
   </Grid>
 </Window>
 '@
-
+foreach ($r in 0, 5, 10, 11, 13, 14) {
+    $xamlText = $xamlText.Replace("@@T$r@@", @"
+<ControlTemplate TargetType="Button">
+  <Border x:Name="b" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="$r" Padding="{TemplateBinding Padding}">
+    <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+  </Border>
+  <ControlTemplate.Triggers>
+    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Opacity" Value="0.82"/></Trigger>
+    <Trigger Property="IsPressed" Value="True"><Setter TargetName="b" Property="Opacity" Value="0.66"/></Trigger>
+    <Trigger Property="IsEnabled" Value="False"><Setter TargetName="b" Property="Opacity" Value="0.42"/></Trigger>
+  </ControlTemplate.Triggers>
+</ControlTemplate>
+"@)
+}
+[xml]$xaml = $xamlText
 $window = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xaml))
 $ui = @{}
-foreach ($n in 'NavPanel', 'NetDot', 'NetText', 'MachineText', 'BtnTheme', 'ThemeIcon', 'ThemeText', 'SelectPage', 'SelectScroll',
-               'SelectStack', 'BtnNone', 'BtnStart', 'SelInfo', 'RunPage', 'RingArc', 'RingText', 'BtnStop', 'BtnBack', 'BtnLogs',
-               'HeroTitle', 'HeroSub', 'BarFill', 'HeroMeta', 'StepsScroll', 'StepsPanel', 'LogScroll', 'LogPanel', 'Sheet',
-               'SheetIconBg', 'SheetIcon', 'SheetTitle', 'SheetText', 'SheetDetailBox', 'SheetDetail', 'SheetNo', 'SheetYes',
-               'UpdatePage', 'UpdateScroll', 'BtnScan', 'UpdateSub', 'ScanBar', 'UpdateStack', 'BtnUpdate', 'UpdateInfo') {
-    $ui[$n] = $window.FindName($n)
-}
+foreach ($m in [regex]::Matches($xamlText, 'x:Name="([A-Z]\w+)"')) { $n = $m.Groups[1].Value; if ($n -ne 'PART_Track') { $ui[$n] = $window.FindName($n) } }
+
+# 小螢幕或放大顯示的筆電：不要超出畫面
+$area = [System.Windows.SystemParameters]::WorkArea
+$window.Width  = [Math]::Max([double]1020, [Math]::Min([double]1240, [double]($area.Width - 24)))
+$window.Height = [Math]::Max([double]600,  [Math]::Min([double]760,  [double]($area.Height - 24)))
 
 # ---------------- 顏色主題 ----------------
 $Themes = @{
     light = @{
-        WinBgSolid = '#F3F4F8'; SideBg = '#59FFFFFF'; Card = '#C7FFFFFF'; CardSolid = '#FFFFFF'; CardHover = '#E6FFFFFF'
-        Stroke = '#14000000'; StrokeStrong = '#22000000'; Text = '#1B1B1F'; Text2 = '#5D6070'; Text3 = '#8B8E9C'
-        Accent = '#0A64D8'; AccentText = '#FFFFFF'; AccentSoft = '#1A0A64D8'
-        Ok = '#12893A'; OkSoft = '#1F12893A'; Warn = '#B86E00'; WarnSoft = '#22B86E00'; Err = '#C42B1C'; ErrSoft = '#1CC42B1C'
-        Track = '#14000000'; ToggleOff = '#8A8D98'; Console = '#99FFFFFF'; SheetBg = '#FFFFFF'; Scrim = '#47000000'
-        G1 = '#0A64D8'; G2 = '#7A4FD6'
+        WinBgSolid = '#EEF1F2'; Pane = '#FFFFFF'; SheetPane = '#F7F9F9'; Solid = '#FFFFFF'; Line = '#DDE3E4'; Line2 = '#C9D1D3'; NavOn = '#FFFFFF'
+        Ink = '#12191C'; Ink2 = '#55636A'; Ink3 = '#65737A'; Well = '#E3E9EA'; Scrim = '#66101A1D'
+        Acc = '#0B7D6C'; AccInk = '#FFFFFF'; AccSoft = '#DFF0EC'; AccLine = '#8CCABE'
+        Bad = '#C23B2A'; BadInk = '#FFFFFF'; BadSoft = '#FBE6E2'; BadLine = '#E3A79E'; Warn = '#8A5808'; WarnBar = '#DE9A2C'; WarnSoft = '#FAEED6'
     }
     dark = @{
-        WinBgSolid = '#1F2027'; SideBg = '#08FFFFFF'; Card = '#10FFFFFF'; CardSolid = '#2B2C34'; CardHover = '#18FFFFFF'
-        Stroke = '#14FFFFFF'; StrokeStrong = '#22FFFFFF'; Text = '#F2F2F5'; Text2 = '#B4B6C2'; Text3 = '#80838F'
-        Accent = '#4C9BFF'; AccentText = '#08111F'; AccentSoft = '#264C9BFF'
-        Ok = '#4CC777'; OkSoft = '#244CC777'; Warn = '#F0B33C'; WarnSoft = '#26F0B33C'; Err = '#FF7B6B'; ErrSoft = '#24FF7B6B'
-        Track = '#17FFFFFF'; ToggleOff = '#6B6E7A'; Console = '#40000000'; SheetBg = '#2B2C34'; Scrim = '#73000000'
-        G1 = '#4C9BFF'; G2 = '#A988FF'
+        WinBgSolid = '#161C1F'; Pane = '#1F272A'; SheetPane = '#1A2124'; Solid = '#222B2F'; Line = '#2D373B'; Line2 = '#3E4A4F'; NavOn = '#2D383C'
+        Ink = '#EEF3F3'; Ink2 = '#A9B6BA'; Ink3 = '#8F9DA2'; Well = '#2A3438'; Scrim = '#99070B0C'
+        Acc = '#52D0B8'; AccInk = '#06231E'; AccSoft = '#18382F'; AccLine = '#2F7768'
+        Bad = '#FF8A78'; BadInk = '#350D06'; BadSoft = '#40211D'; BadLine = '#8A4A40'; Warn = '#EFBE62'; WarnBar = '#EFBE62'; WarnSoft = '#3A2D14'
     }
 }
-$CatGrad = @{ 1 = @('#3A8DFF', '#0A64D8'); 2 = @('#A07CFF', '#6B3FD0'); 3 = @('#FF8A70', '#D6452F'); 0 = @('#9AA1B0', '#5F6675') }
-
-function New-Brush([string]$hex) {
-    $b = New-Object System.Windows.Media.SolidColorBrush ([System.Windows.Media.ColorConverter]::ConvertFromString($hex))
-    $b.Freeze(); return $b
-}
-function New-Grad([string]$a, [string]$b) {
-    $g = New-Object System.Windows.Media.LinearGradientBrush (
-        [System.Windows.Media.ColorConverter]::ConvertFromString($a),
-        [System.Windows.Media.ColorConverter]::ConvertFromString($b), 45)
-    $g.Freeze(); return $g
-}
+function ConvertTo-Color([string]$hex) { return [System.Windows.Media.ColorConverter]::ConvertFromString($hex) }
+function New-Brush([string]$hex) { $b = New-Object System.Windows.Media.SolidColorBrush (ConvertTo-Color $hex); $b.Freeze(); return $b }
 
 $script:Mica = $false
 $script:Hwnd = [IntPtr]::Zero
@@ -412,14 +281,18 @@ function Set-Res([string]$key, $value) {
 function Set-Theme([bool]$dark) {
     $script:Dark = $dark
     $t = if ($dark) { $Themes.dark } else { $Themes.light }
-    foreach ($k in $t.Keys) { if ($k -notin 'G1', 'G2', 'WinBgSolid') { Set-Res $k (New-Brush $t[$k]) } }
-    Set-Res 'AccentGrad' (New-Grad $t.G1 $t.G2)
+    foreach ($k in $t.Keys) { if ($k -ne 'WinBgSolid') { Set-Res $k (New-Brush $t[$k]) } }
+    # 選取中的軟體方塊：由上往下淡出
+    foreach ($p in 'Acc', 'Bad') {
+        $g = New-Object System.Windows.Media.LinearGradientBrush ((ConvertTo-Color $t["${p}Soft"]), (ConvertTo-Color $t.Pane), 90); $g.Freeze()
+        Set-Res "${p}Tile" $g
+    }
     Set-Res 'WinBg' $(if ($script:Mica) { [System.Windows.Media.Brushes]::Transparent } else { New-Brush $t.WinBgSolid })
     if ($script:Hwnd -ne [IntPtr]::Zero) {
         $v = [int]$dark
         [void][Native.Dwm]::DwmSetWindowAttribute($script:Hwnd, 20, [ref]$v, 4)    # 標題列深色
     }
-    $ui.ThemeIcon.Text = if ($dark) { [string][char]0xE706 } else { [string][char]0xE708 }
+    $ui.ThemeIcon.Text = [string][char]$(if ($dark) { 0xE706 } else { 0xE708 })
     $ui.ThemeText.Text = if ($dark) { '切換成亮色' } else { '切換成深色' }
 }
 
@@ -443,89 +316,58 @@ $window.Add_SourceInitialized({
 })
 
 # ---------------- 小工具 ----------------
-function New-Text([string]$text, [double]$size = 14, [string]$fg = 'Text', [string]$weight = 'Normal') {
+$P = @{
+    Fg   = [System.Windows.Controls.TextBlock]::ForegroundProperty
+    Bg   = [System.Windows.Controls.Border]::BackgroundProperty
+    Line = [System.Windows.Controls.Border]::BorderBrushProperty
+    CBg  = [System.Windows.Controls.Control]::BackgroundProperty
+    CFg  = [System.Windows.Controls.Control]::ForegroundProperty
+    CLine = [System.Windows.Controls.Control]::BorderBrushProperty
+    Run  = [System.Windows.Documents.TextElement]::ForegroundProperty
+}
+$Clear = [System.Windows.Media.Brushes]::Transparent
+function Set-Ref($el, $prop, [string]$key) { $el.SetResourceReference($prop, $key) }
+function Set-Dock($el, [string]$side) { [System.Windows.Controls.DockPanel]::SetDock($el, $side) }
+function New-Text([string]$text, [double]$size = 14, [string]$fg = 'Ink', [string]$weight = 'Normal') {
     $t = New-Object System.Windows.Controls.TextBlock
-    $t.Text = $text; $t.FontSize = $size
-    $t.FontWeight = [System.Windows.FontWeights]::$weight
-    $t.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, $fg)
+    $t.Text = $text; $t.FontSize = $size; $t.FontWeight = [System.Windows.FontWeights]::$weight
+    $t.VerticalAlignment = 'Center'; $t.TextTrimming = 'CharacterEllipsis'
+    Set-Ref $t $P.Fg $fg
     return $t
 }
-function New-Icon([int]$code, [double]$size = 15, [string]$fg = 'Text') {
+function New-Icon([int]$code, [double]$size = 17, [string]$fg = 'Ink3') {
     $t = New-Text ([string][char]$code) $size $fg
-    $t.FontFamily = $window.Resources['Icons']
-    $t.HorizontalAlignment = 'Center'; $t.VerticalAlignment = 'Center'
+    $t.FontFamily = $window.Resources['Icons']; $t.HorizontalAlignment = 'Center'
     return $t
 }
-function New-Box([double]$w, [double]$h, [double]$radius) {
+function New-Circle([double]$size) {
     $b = New-Object System.Windows.Controls.Border
-    $b.Width = $w; $b.Height = $h; $b.CornerRadius = New-Object System.Windows.CornerRadius $radius
+    $b.Width = $size; $b.Height = $size; $b.CornerRadius = $size / 2; $b.VerticalAlignment = 'Center'
     return $b
 }
-function Set-Ref($el, $prop, [string]$key) { $el.SetResourceReference($prop, $key) }
+function Show-If($el, [bool]$on) { $el.Visibility = if ($on) { 'Visible' } else { 'Collapsed' } }
 
-# ---------------- 側欄 ----------------
-$NavItems = @(
-    @{ Key = 'top'; Label = '快速開始';   Icon = 0xE80F; Cat = 1 },
-    @{ Key = 1;     Label = '安裝軟體';   Icon = 0xE896; Cat = 1 },
-    @{ Key = 2;     Label = '系統設定';   Icon = 0xE713; Cat = 2 },
-    @{ Key = 3;     Label = '清除與重設'; Icon = 0xE74D; Cat = 3 },
-    @{ Key = 'update'; Label = '軟體更新'; Icon = 0xE895; Cat = 1 },
-    @{ Key = 'run'; Label = '執行紀錄';   Icon = 0xE81C; Cat = 0 }
-)
-$NavBadges = @{}
-$NavButtons = @{}
-foreach ($n in $NavItems) {
-    $btn = New-Object System.Windows.Controls.Button
-    $btn.Style = $window.Resources['Nav']
-    $btn.Margin = '0,1,0,1'
-    $g = New-Object System.Windows.Controls.DockPanel
-    $ico = New-Box 28 28 7
-    $ico.Background = New-Grad $CatGrad[$n.Cat][0] $CatGrad[$n.Cat][1]
-    $ico.Child = New-Icon $n.Icon 13 'AccentText'
-    $ico.Child.Foreground = [System.Windows.Media.Brushes]::White
-    [System.Windows.Controls.DockPanel]::SetDock($ico, 'Left')
-    $badge = New-Object System.Windows.Controls.Border
-    $badge.CornerRadius = 9; $badge.Padding = '8,1'; $badge.VerticalAlignment = 'Center'
-    Set-Ref $badge ([System.Windows.Controls.Border]::BackgroundProperty) 'Track'
-    $bt = New-Text '' 11.5 'Text2'; $badge.Child = $bt
-    [System.Windows.Controls.DockPanel]::SetDock($badge, 'Right')
-    $lbl = New-Text $n.Label 14; $lbl.Margin = '11,0,0,0'; $lbl.VerticalAlignment = 'Center'
-    [void]$g.Children.Add($ico); [void]$g.Children.Add($badge); [void]$g.Children.Add($lbl)
-    if ($n.Key -in 'top', 'update') { $badge.Visibility = 'Collapsed' }
-    $btn.Content = $g
-    $btn.Tag = $n.Key
-    [void]$ui.NavPanel.Children.Add($btn)
-    $NavBadges[$n.Key] = @{ Box = $badge; Text = $bt }
-    $NavButtons[$n.Key] = $btn
-    if ($n.Key -eq 'run') {
-        $sep = New-Object System.Windows.Controls.Border
-        $sep.Height = 1; $sep.Margin = '6,10,6,10'
-        Set-Ref $sep ([System.Windows.Controls.Border]::BackgroundProperty) 'Stroke'
-        $ui.NavPanel.Children.Insert($ui.NavPanel.Children.Count - 1, $sep)
-        $badge.Visibility = 'Collapsed'
-        $btn.IsEnabled = $false
-    }
+# ---------------- 狀態 ----------------
+$script:Page       = 1              # 1 安裝軟體、2 系統設定、3 清除與重設、'update' 軟體更新
+$script:Mode       = 'pick'         # pick 選擇中、confirm 等確認、run 執行中、done 跑完
+$script:Sel        = @{}            # 項目 Id -> 是否選取
+$script:Cells      = @{}            # 項目 Id -> 畫面元件
+$script:Updates    = @()            # 掃描到的更新
+$script:Scanned    = $false
+$script:Scanning   = $false
+$script:Running    = $false
+$script:Done       = $false
+$script:LogFile    = $null
+$script:Steps      = @()
+$script:Counts     = @{ ok = 0; warn = 0; err = 0 }
+$UserName = $meName.Split('\')[-1]
+
+$PageInfo = @{
+    1 = @{ Title = '安裝軟體';   Icon = 0xE896; Sub = '點一下選取，已經安裝的會自動略過' }
+    2 = @{ Title = '系統設定';   Icon = 0xE713; Sub = '套用到目前登入的帳號' }
+    3 = @{ Title = '清除與重設'; Icon = 0xE74D; Sub = "會刪除 $UserName 的資料，執行前會再確認一次" }
+    'update' = @{ Title = '軟體更新'; Icon = 0xE895; Sub = '找出這台電腦上有新版的軟體，選好之後一次更新' }
 }
-
-function Set-NavActive($key) {
-    foreach ($k in $NavButtons.Keys) {
-        $b = $NavButtons[$k]
-        if ("$k" -eq "$key") { Set-Ref $b ([System.Windows.Controls.Control]::BackgroundProperty) 'Card' }
-        else { $b.Background = [System.Windows.Media.Brushes]::Transparent }
-    }
-}
-
-# 電腦資訊
-$net = [System.Net.NetworkInformation.NetworkInterface]::GetIsNetworkAvailable()
-Set-Ref $ui.NetDot ([System.Windows.Shapes.Shape]::FillProperty) $(if ($net) { 'Ok' } else { 'Err' })
-$ui.NetText.Text = if ($net) { '網路已連線' } else { '沒有網路（安裝項目無法執行）' }
-$Version = if ($env:OCS_VERSION) { $env:OCS_VERSION } else { '本機測試版' }
-$ui.MachineText.Text = "電腦　$env:COMPUTERNAME`n使用者　$($meName.Split('\')[-1])`n$OsName`n工具版本　$Version"
-
-# ---------------- 畫面一：選擇 ----------------
-$Rows    = @{}    # Id -> @{ Check; Row }
-$Section = @{}    # Cat -> header element
-$PresetCards = @{}
 
 function Test-Installed([string]$id) {
     switch ($id) {
@@ -535,186 +377,292 @@ function Test-Installed([string]$id) {
     }
     return $false
 }
+function Test-Blocked($item) { return [bool]($item.UserData -and -not $SameUser) }
+function Get-PageItems($page) { if ("$page" -eq 'update') { return @($script:Updates) } else { return @($Catalog | Where-Object { $_.Cat -eq $page } | Sort-Object { $_.Order }) } }
+function Get-Picked($items) { return @($items | Where-Object { $script:Sel[$_.Id] }) }
+function Get-Queue { if ("$script:Page" -eq 'update') { return @(Get-Picked $script:Updates) } else { return @(Get-Picked @($Catalog | Sort-Object { $_.Order })) } }
 
-$title = New-Text '要做什麼？' 22 'Text' 'SemiBold'
-$sub = New-Text '選一個情境，或在下方逐項開關。滑鼠停在項目上可以看完整說明。' 13 'Text2'
-$sub.Margin = '0,4,0,18'
-[void]$ui.SelectStack.Children.Add($title)
-[void]$ui.SelectStack.Children.Add($sub)
+# ---------------- 左：分類、快速選擇 ----------------
+$ui.PcName.Text = $env:COMPUTERNAME
+$ui.PcInfo.Text = "$UserName`n$OsName"
+$net = [System.Net.NetworkInformation.NetworkInterface]::GetIsNetworkAvailable()
+$ui.Foot.Text = $(if ($net) { '網路已連線' } else { '沒有網路，無法安裝和更新' }) + "`n工具版本 " + $(if ($env:OCS_VERSION) { $env:OCS_VERSION } else { '本機測試版' })
 
-if (-not $SameUser) {
-    $warn = New-Object System.Windows.Controls.Border
-    $warn.CornerRadius = 10; $warn.Padding = '14,10'; $warn.Margin = '0,0,0,16'
-    Set-Ref $warn ([System.Windows.Controls.Border]::BackgroundProperty) 'ErrSoft'
-    $wt = New-Text "目前桌面登入的是 $deskUser，但這個工具是用 $meName 的權限執行。會動到使用者資料的項目已停用。請用本人帳號（需為管理員）登入後再執行。" 13 'Err'
-    $wt.TextWrapping = 'Wrap'; $warn.Child = $wt
-    [void]$ui.SelectStack.Children.Add($warn)
-}
-
-# 情境卡
-$presetGrid = New-Object System.Windows.Controls.Grid
-$presetGrid.Margin = '0,0,0,24'
-foreach ($i in 0, 1) { $c = New-Object System.Windows.Controls.ColumnDefinition; [void]$presetGrid.ColumnDefinitions.Add($c) }
-$Presets = @(
-    @{ Key = 'new';      Title = '新電腦安裝'; Icon = 0xE7F8; Cat = 1; Desc = '安裝 6 個軟體，套用預設程式、電源、開機啟動、工作列，並整理桌面' },
-    @{ Key = 'handover'; Title = '交機清除';   Icon = 0xE777; Cat = 3; Desc = '清除瀏覽紀錄、下載、搜尋紀錄等個人資料，並整理工作列與桌面' }
-)
-for ($i = 0; $i -lt 2; $i++) {
-    $p = $Presets[$i]
-    $card = New-Object System.Windows.Controls.Border
-    $card.Style = $window.Resources['CardBox']
-    $card.Padding = '16,16'; $card.Cursor = 'Hand'
-    $card.Margin = if ($i -eq 0) { '0,0,6,0' } else { '6,0,0,0' }
-    $card.Tag = $p.Key
+$NavCells = @{}
+foreach ($k in 1, 2, 3, 'update') {
+    $b = New-Object System.Windows.Controls.Button; $b.Style = $window.Resources['Nav']; $b.Tag = $k
     $dp = New-Object System.Windows.Controls.DockPanel
-    $ic = New-Box 44 44 11
-    $ic.Background = New-Grad $CatGrad[$p.Cat][0] $CatGrad[$p.Cat][1]
-    $ic.Child = New-Icon $p.Icon 19; $ic.Child.Foreground = [System.Windows.Media.Brushes]::White
-    $ic.VerticalAlignment = 'Top'
-    [System.Windows.Controls.DockPanel]::SetDock($ic, 'Left')
-    $chk = New-Box 22 22 11
-    Set-Ref $chk ([System.Windows.Controls.Border]::BackgroundProperty) 'Accent'
-    $chk.Child = New-Icon 0xE73E 11 'AccentText'
-    $chk.VerticalAlignment = 'Top'; $chk.Visibility = 'Hidden'
-    [System.Windows.Controls.DockPanel]::SetDock($chk, 'Right')
-    $st = New-Object System.Windows.Controls.StackPanel
-    $st.Margin = '14,0,8,0'
-    $h = New-Text $p.Title 15.5 'Text' 'SemiBold'
-    $d = New-Text $p.Desc 12.5 'Text2'; $d.TextWrapping = 'Wrap'; $d.Margin = '0,4,0,0'; $d.LineHeight = 19
-    [void]$st.Children.Add($h); [void]$st.Children.Add($d)
-    [void]$dp.Children.Add($ic); [void]$dp.Children.Add($chk); [void]$dp.Children.Add($st)
-    $card.Child = $dp
-    [System.Windows.Controls.Grid]::SetColumn($card, $i)
-    [void]$presetGrid.Children.Add($card)
-    $PresetCards[$p.Key] = @{ Card = $card; Check = $chk }
-    $card.Add_MouseLeftButtonUp({ param($s, $e) Set-Preset $s.Tag })
+    $ic = New-Icon $PageInfo[$k].Icon 17 'Ink2'; $ic.Width = 20; $ic.TextAlignment = 'Center'; Set-Dock $ic 'Left'
+    $ct = New-Text '' 12 'Ink3'; Set-Dock $ct 'Right'
+    $lb = New-Text $PageInfo[$k].Title 14 'Ink2'; $lb.Margin = '13,0,0,0'
+    foreach ($e in $ic, $ct, $lb) { [void]$dp.Children.Add($e) }
+    $b.Content = $dp
+    [void]$ui.NavPanel.Children.Add($b)
+    $NavCells[$k] = @{ Button = $b; Icon = $ic; Count = $ct; Label = $lb }
+    $b.Add_Click({ param($s, $e) Set-Page $s.Tag })
 }
-[void]$ui.SelectStack.Children.Add($presetGrid)
+$QuickCells = @{}
+foreach ($q in @{ Key = 'new'; Label = '新電腦安裝' }, @{ Key = 'handover'; Label = '交機清除' }) {
+    $b = New-Object System.Windows.Controls.Button; $b.Style = $window.Resources['Outline']; $b.Content = $q.Label; $b.Tag = $q.Key; $b.Margin = '0,0,0,7'
+    [void]$ui.QuickPanel.Children.Add($b)
+    $QuickCells[$q.Key] = $b
+    $b.Add_Click({ param($s, $e) Set-Preset $s.Tag; Set-Page $(if ($s.Tag -eq 'new') { 1 } else { 3 }) })
+}
 
-# 三個分類
-foreach ($cat in 1, 2, 3) {
-    $hd = New-Object System.Windows.Controls.DockPanel
-    $hd.Margin = '2,0,2,8'
-    $lnk = New-Object System.Windows.Controls.Button
-    $lnk.Style = $window.Resources['Link']; $lnk.Tag = $cat
-    [System.Windows.Controls.DockPanel]::SetDock($lnk, 'Right')
-    $ht = New-Text $CatalogCategories[$cat] 15 'Text' 'SemiBold'; $ht.VerticalAlignment = 'Center'
-    [void]$hd.Children.Add($lnk); [void]$hd.Children.Add($ht)
-    [void]$ui.SelectStack.Children.Add($hd)
-    $Section[$cat] = @{ Header = $hd; Link = $lnk }
-    $lnk.Add_Click({ param($s, $e)
-        $c = [int]$s.Tag
-        $items = @($Catalog | Where-Object { $_.Cat -eq $c -and $Rows[$_.Id].Check.IsEnabled })
-        $allOn = @($items | Where-Object { $Rows[$_.Id].Check.IsChecked }).Count -eq $items.Count
-        foreach ($it in $items) { $Rows[$it.Id].Check.IsChecked = -not $allOn }
-        Update-Selection
+# ---------------- 中：項目 ----------------
+# 圓形勾選記號
+function New-Mark {
+    $m = New-Circle 22; $m.BorderThickness = 1.5
+    $m.Child = New-Icon 0xE73E 11 'AccInk'
+    return $m
+}
+function New-Cell($item, [string]$kind, [string]$sub, [string]$tone) {
+    $b = New-Object System.Windows.Controls.Button; $b.Style = $window.Resources[$kind]; $b.Tag = $item.Id
+    $ic = New-Icon $(if ($item.Icon) { $item.Icon } else { 0xE74C }) $(if ($kind -eq 'Tile') { 21 } else { 17 })
+    $mk = New-Mark
+    $nm = $(if ($item.Label) { $item.Label } else { $item.Name })
+    $lb = New-Text $nm 14 'Ink' 'SemiBold'; $sb = New-Text $sub 12 'Ink3'; $sb.Margin = '0,2,0,0'
+    $tx = New-Object System.Windows.Controls.StackPanel
+    [void]$tx.Children.Add($lb); [void]$tx.Children.Add($sb)
+    if ($kind -eq 'Tile') {
+        $g = New-Object System.Windows.Controls.Grid
+        $ic.HorizontalAlignment = 'Left'; $ic.VerticalAlignment = 'Top'
+        $mk.HorizontalAlignment = 'Right'; $mk.VerticalAlignment = 'Top'
+        $tx.VerticalAlignment = 'Bottom'
+        foreach ($e in $ic, $mk, $tx) { [void]$g.Children.Add($e) }
+    } else {
+        $g = New-Object System.Windows.Controls.DockPanel
+        $ic.Width = 22; $ic.TextAlignment = 'Center'; Set-Dock $ic 'Left'; Set-Dock $mk 'Right'
+        $tx.Margin = '13,0,10,0'; $tx.VerticalAlignment = 'Center'
+        foreach ($e in $ic, $mk, $tx) { [void]$g.Children.Add($e) }
+    }
+    $b.Content = $g
+    $b.ToolTip = $(if ($item.Tip) { $item.Tip } else { "$nm`n$($item.Id)" })
+    [System.Windows.Automation.AutomationProperties]::SetName($b, $nm)
+    $b.Add_Click({ param($s, $e) $script:Sel[$s.Tag] = -not $script:Sel[$s.Tag]; Update-All })
+    $script:Cells[$item.Id] = @{ Button = $b; Icon = $ic; Mark = $mk; Kind = $kind; Tone = $tone }
+    return $b
+}
+function Update-Cell([string]$id) {
+    $c = $script:Cells[$id]; $on = [bool]$script:Sel[$id]; $t = $c.Tone
+    Set-Ref $c.Icon $P.Fg $(if ($on) { $t } else { 'Ink3' })
+    if ($on) { Set-Ref $c.Mark $P.Bg $t } else { $c.Mark.Background = $Clear }
+    $c.Mark.BorderThickness = if ($on) { 0 } else { 1.5 }; Set-Ref $c.Mark $P.Line 'Line2'
+    Set-Ref $c.Mark.Child $P.Fg "${t}Ink"
+    $c.Mark.Child.Visibility = if ($on) { 'Visible' } else { 'Hidden' }
+    if ($c.Kind -eq 'Tile') {
+        Set-Ref $c.Button $P.CBg $(if ($on) { "${t}Tile" } else { 'Pane' })
+        Set-Ref $c.Button $P.CLine $(if ($on) { "${t}Line" } else { 'Line' })
+    }
+}
+# 視窗變窄時減少欄數，文字才不會被切掉
+$script:Grids = New-Object System.Collections.ArrayList
+function Set-Columns {
+    $w = $ui.Pages.ActualWidth
+    if ($w -le 0) { return }
+    foreach ($g in $script:Grids) { $g.Grid.Columns = if ($g.Kind -eq 'Tile') { if ($w -lt 560) { 2 } else { 3 } } elseif ($w -lt 560) { 1 } else { 2 } }
+}
+$ui.Pages.Add_SizeChanged({ Set-Columns })
+# 一組項目：上面是標題和「全選」，下面是方塊或兩欄清單
+function Add-Group($panel, $items, [string]$kind, [string]$tone, [string]$title = '', [string]$note = '') {
+    $hd = New-Object System.Windows.Controls.DockPanel; $hd.Margin = '0,0,0,6'
+    $lk = New-Object System.Windows.Controls.Button; $lk.Style = $window.Resources['Link']; Set-Dock $lk 'Right'
+    Set-Ref $lk $P.CFg $tone
+    [void]$hd.Children.Add($lk)
+    if ($title) { $h = New-Text $title 15 'Ink' 'SemiBold'; $h.Margin = '0,0,10,0'; Set-Dock $h 'Left'; [void]$hd.Children.Add($h) }
+    $nt = New-Text $note 12.5 'Ink3'; [void]$hd.Children.Add($nt)
+    [void]$panel.Children.Add($hd)
+    $grid = New-Object System.Windows.Controls.Primitives.UniformGrid
+    if ($kind -eq 'Tile') { $grid.Columns = 3; $grid.Margin = '-5,0,-5,26' } else { $grid.Columns = 2; $grid.Margin = '0,0,-26,26' }
+    foreach ($it in $items) {
+        $sub = if ($it.New) { "$($it.Version) → $($it.New)" } else { $it.Sub }
+        if ($it.Cat -eq 1) {
+            $has = Test-Installed $it.Id
+            $sub = if ($it.Id -eq 'quicksupport') { if ($has) { '已在桌面，會換成最新版' } else { '下載到桌面' } } elseif ($has) { '已安裝，會略過' } else { '未安裝' }
+        }
+        $blocked = Test-Blocked $it
+        if ($blocked) { $sub = '需要用本人帳號登入' }
+        $cell = New-Cell $it $kind $sub $tone
+        $cell.IsEnabled = -not $blocked
+        [void]$grid.Children.Add($cell)
+    }
+    [void]$panel.Children.Add($grid)
+    [void]$script:Grids.Add(@{ Grid = $grid; Kind = $kind })
+    Set-Columns
+    $grp = @{ Items = $items; Link = $lk; Note = $(if (-not $title) { $nt } else { $null }) }
+    $lk.Tag = $grp
+    $lk.Add_Click({ param($s, $e)
+        $can = @($s.Tag.Items | Where-Object { -not (Test-Blocked $_) })
+        $all = (Get-Picked $can).Count -eq $can.Count
+        foreach ($i in $can) { $script:Sel[$i.Id] = -not $all }
+        Update-All
     })
-
-    $list = New-Object System.Windows.Controls.Border
-    $list.Style = $window.Resources['CardBox']
-    $list.Margin = '0,0,0,24'
-    $ls = New-Object System.Windows.Controls.StackPanel
-    $list.Child = $ls
-    $first = $true
-    foreach ($item in ($Catalog | Where-Object { $_.Cat -eq $cat } | Sort-Object { $_.Order })) {
-        $row = New-Object System.Windows.Controls.Border
-        $row.Padding = '16,11'; $row.Background = [System.Windows.Media.Brushes]::Transparent; $row.Cursor = 'Hand'
-        $row.BorderThickness = if ($first) { '0' } else { '0,1,0,0' }
-        Set-Ref $row ([System.Windows.Controls.Border]::BorderBrushProperty) 'Stroke'
-        $row.ToolTip = $item.Tip
-        $first = $false
-        $dp = New-Object System.Windows.Controls.DockPanel
-        $ic = New-Box 34 34 9
-        Set-Ref $ic ([System.Windows.Controls.Border]::BackgroundProperty) 'Track'
-        $ic.Child = New-Icon $item.Icon 15 'Text'
-        [System.Windows.Controls.DockPanel]::SetDock($ic, 'Left')
-        $cb = New-Object System.Windows.Controls.CheckBox
-        $cb.Style = $window.Resources['Switch']; $cb.IsHitTestVisible = $false; $cb.VerticalAlignment = 'Center'; $cb.Margin = '12,0,0,0'
-        [System.Windows.Controls.DockPanel]::SetDock($cb, 'Right')
-        [void]$dp.Children.Add($ic); [void]$dp.Children.Add($cb)
-        if ($item.Cat -eq 1 -and (Test-Installed $item.Id)) {
-            $chip = New-Object System.Windows.Controls.Border
-            $chip.CornerRadius = 9; $chip.Padding = '8,2'; $chip.VerticalAlignment = 'Center'
-            Set-Ref $chip ([System.Windows.Controls.Border]::BackgroundProperty) 'OkSoft'
-            $chip.Child = New-Text '已安裝' 11.5 'Ok'
-            [System.Windows.Controls.DockPanel]::SetDock($chip, 'Right')
-            [void]$dp.Children.Add($chip)
-        }
-        $tx = New-Object System.Windows.Controls.StackPanel
-        $tx.Margin = '14,0,0,0'; $tx.VerticalAlignment = 'Center'
-        $lb = New-Text $item.Label 14 'Text' 'SemiBold'
-        $sb = New-Text $item.Sub 12 'Text2'; $sb.Margin = '0,2,0,0'; $sb.TextTrimming = 'CharacterEllipsis'
-        [void]$tx.Children.Add($lb); [void]$tx.Children.Add($sb)
-        [void]$dp.Children.Add($tx)
-        $row.Child = $dp
-        if ($item.UserData -and -not $SameUser) {
-            $cb.IsEnabled = $false; $row.Opacity = 0.45; $row.Cursor = 'Arrow'
-            $sb.Text = '需要用本人帳號登入才能執行'
-        }
-        $row.Tag = $cb
-        $row.Add_MouseEnter({ param($s, $e) if ($s.Tag.IsEnabled -and -not $script:Running) { Set-Ref $s ([System.Windows.Controls.Border]::BackgroundProperty) 'CardHover' } })
-        $row.Add_MouseLeave({ param($s, $e) $s.Background = [System.Windows.Media.Brushes]::Transparent })
-        $row.Add_MouseLeftButtonUp({ param($s, $e)
-            if ($s.Tag.IsEnabled -and -not $script:Running) { $s.Tag.IsChecked = -not $s.Tag.IsChecked; Update-Selection }
-        })
-        [void]$ls.Children.Add($row)
-        $Rows[$item.Id] = @{ Check = $cb; Row = $row; Item = $item }
-    }
-    [void]$ui.SelectStack.Children.Add($list)
+    return $grp
 }
 
-function Get-SelectedIds { @($Catalog | Where-Object { $Rows[$_.Id].Check.IsChecked -and $Rows[$_.Id].Check.IsEnabled } | ForEach-Object { $_.Id }) }
-
-function Update-Selection {
-    $ids = @(Get-SelectedIds)
-    foreach ($cat in 1, 2, 3) {
-        $all = @($Catalog | Where-Object { $_.Cat -eq $cat })
-        $on  = @($all | Where-Object { $ids -contains $_.Id })
-        $NavBadges[$cat].Text.Text = "$($on.Count)/$($all.Count)"
-        $Section[$cat].Link.Content = if ($on.Count -eq @($all | Where-Object { $Rows[$_.Id].Check.IsEnabled }).Count -and $on.Count -gt 0) { '全部關閉' } else { '全部開啟' }
-    }
-    foreach ($p in $PresetCards.Keys) {
-        $want = @($Catalog | Where-Object { (($_.Presets -split ',') -contains $p) -and $Rows[$_.Id].Check.IsEnabled } | ForEach-Object { $_.Id })
-        $match = ($want.Count -gt 0) -and ($want.Count -eq $ids.Count) -and (@($want | Where-Object { $ids -notcontains $_ }).Count -eq 0)
-        $c = $PresetCards[$p]
-        if ($match) {
-            Set-Ref $c.Card ([System.Windows.Controls.Border]::BorderBrushProperty) 'Accent'
-            $c.Card.BorderThickness = '2'; $c.Card.Padding = '15'
-            $c.Check.Visibility = 'Visible'
-        } else {
-            Set-Ref $c.Card ([System.Windows.Controls.Border]::BorderBrushProperty) 'Stroke'
-            $c.Card.BorderThickness = '1'; $c.Card.Padding = '16'
-            $c.Check.Visibility = 'Hidden'
-        }
-    }
-    if ($ids.Count -eq 0) {
-        $ui.SelInfo.Inlines.Clear()
-        $ui.SelInfo.Text = '還沒有選擇任何項目'
-        $ui.BtnStart.IsEnabled = $false
-        return
-    }
-    $mins = 0; foreach ($it in $Catalog) { if ($ids -contains $it.Id) { $mins += [int]$it.Est } }
-    $needNet = @($Catalog | Where-Object { $_.Cat -eq 1 -and $ids -contains $_.Id }).Count -gt 0
-    $ui.SelInfo.Inlines.Clear()
-    $r1 = New-Object System.Windows.Documents.Run ("已選 $($ids.Count) 項")
-    $r1.FontSize = 15; $r1.FontWeight = 'SemiBold'; $r1.SetResourceReference([System.Windows.Documents.TextElement]::ForegroundProperty, 'Text')
-    $rest = "　預估約 $mins 分鐘" + $(if ($needNet) { '・需要網路' } else { '' })
-    [void]$ui.SelInfo.Inlines.Add($r1)
-    [void]$ui.SelInfo.Inlines.Add((New-Object System.Windows.Documents.Run $rest))
-    $ui.BtnStart.IsEnabled = $true
+$PagePanels = @{}
+$script:Groups = @{}
+foreach ($k in 1, 2, 3, 'update') {
+    $sp = New-Object System.Windows.Controls.StackPanel
+    [void]$ui.Pages.Children.Add($sp)
+    $PagePanels[$k] = $sp
+    $script:Groups["$k"] = @()
+}
+$script:Groups['1'] = @(Add-Group $PagePanels[1] (Get-PageItems 1) 'Tile' 'Acc')
+$script:Groups['2'] = @(Add-Group $PagePanels[2] (Get-PageItems 2) 'Row' 'Acc')
+$script:Groups['3'] = @(Add-Group $PagePanels[3] (Get-PageItems 3) 'Row' 'Bad')
+if (-not $SameUser) {
+    $ui.BannerText.Text = "桌面登入的是 $deskUser，但工具是用 $meName 的權限執行，所以會動到使用者資料的項目已停用。請用本人的管理員帳號登入後再執行。"
 }
 
+# ---------------- 更新畫面 ----------------
 function Set-Preset([string]$preset) {
+    foreach ($i in $Catalog) { $script:Sel[$i.Id] = (($i.Presets -split ',') -contains $preset) -and -not (Test-Blocked $i) }
+}
+function Set-Page($page) {
     if ($script:Running) { return }
-    foreach ($item in $Catalog) {
-        $cb = $Rows[$item.Id].Check
-        if (-not $cb.IsEnabled) { continue }
-        $cb.IsChecked = switch ($preset) {
-            'none'  { $false }
-            default { ($item.Presets -split ',') -contains $preset }
+    $script:Page = $page; $script:Mode = 'pick'
+    $ui.PickView.ScrollToTop()
+    Update-All
+}
+
+function Update-All {
+    if ($script:Mode -eq 'confirm') { $script:Mode = 'pick' }
+    $upd = "$script:Page" -eq 'update'
+    $busy = $script:Mode -eq 'run'
+    foreach ($id in $script:Cells.Keys) { Update-Cell $id }
+    foreach ($k in $NavCells.Keys) {
+        $c = $NavCells[$k]; $on = "$k" -eq "$script:Page"; $items = @(Get-PageItems $k)
+        $c.Button.IsEnabled = -not $busy
+        if ($on) { Set-Ref $c.Button $P.CBg 'NavOn' } else { $c.Button.Background = $Clear }
+        Set-Ref $c.Icon $P.Fg $(if (-not $on) { 'Ink2' } elseif ("$k" -eq '3') { 'Bad' } else { 'Acc' })
+        Set-Ref $c.Label $P.Fg $(if ($on) { 'Ink' } else { 'Ink2' })
+        $c.Label.FontWeight = if ($on) { 'SemiBold' } else { 'Normal' }
+        $c.Count.Text = if ($items.Count) { "$((Get-Picked $items).Count)/$($items.Count)" } else { '' }
+        Show-If $PagePanels[$k] $on
+    }
+    $now = @(Get-Picked $Catalog | ForEach-Object { $_.Id })
+    foreach ($k in $QuickCells.Keys) {
+        $want = @($Catalog | Where-Object { (($_.Presets -split ',') -contains $k) -and -not (Test-Blocked $_) } | ForEach-Object { $_.Id })
+        $on = $want.Count -gt 0 -and $want.Count -eq $now.Count -and @($want | Where-Object { $now -notcontains $_ }).Count -eq 0
+        $b = $QuickCells[$k]; $b.IsEnabled = -not $busy
+        if ($on) { Set-Ref $b $P.CBg 'AccSoft' } else { $b.Background = $Clear }
+        Set-Ref $b $P.CLine $(if ($on) { 'Acc' } else { 'Line2' }); Set-Ref $b $P.CFg $(if ($on) { 'Acc' } else { 'Ink' })
+    }
+    foreach ($g in $script:Groups["$script:Page"]) {
+        $can = @($g.Items | Where-Object { -not (Test-Blocked $_) }); $n = (Get-Picked $g.Items).Count
+        $g.Link.Content = if ($can.Count -and $n -eq $can.Count) { '全部取消' } else { '全選' }
+        $g.Link.IsEnabled = $can.Count -gt 0
+        if ($g.Note) { $g.Note.Text = "已選 $n 項" }
+    }
+    $ui.PageTitle.Text = $PageInfo[$script:Page].Title
+    if (-not $upd) { $ui.PageSub.Text = $PageInfo[$script:Page].Sub } else { $ui.PageSub.Text = $script:ScanText }
+    Show-If $ui.BtnScan $upd
+    Show-If $ui.ScanBar ($upd -and $script:Scanning)
+    Show-If $ui.Banner (-not $SameUser -and -not $upd)
+    Show-If $ui.PickView ($script:Mode -in 'pick', 'confirm')
+    Show-If $ui.RunView ($script:Mode -in 'run', 'done')
+    Show-If $ui.BtnLastLog ($script:Mode -eq 'pick' -and $script:LogFile)
+    if ($script:Mode -eq 'pick') { Show-Queue }
+    Update-Go
+}
+
+# ---------------- 右：執行單 ----------------
+function New-StepRow([int]$n, [string]$label, [string]$time) {
+    $g = New-Object System.Windows.Controls.Grid; $g.Height = 34
+    # 編號之間的連接線：這一列的上緣，加上前一列的下緣
+    if ($n -gt 1) {
+        $prev = $ui.QPanel.Children[$ui.QPanel.Children.Count - 1]
+        foreach ($x in @($g, 'Top'), @($prev, 'Bottom')) {
+            $ln = New-Object System.Windows.Shapes.Rectangle
+            $ln.Width = 1; $ln.Height = 6; $ln.HorizontalAlignment = 'Left'; $ln.VerticalAlignment = $x[1]; $ln.Margin = '10,0,0,0'
+            Set-Ref $ln ([System.Windows.Shapes.Shape]::FillProperty) 'Line2'
+            [void]$x[0].Children.Add($ln)
         }
     }
-    Update-Selection
+    $dp = New-Object System.Windows.Controls.DockPanel
+    $dot = New-Object System.Windows.Controls.Grid; $dot.Width = 20; $dot.Height = 20; $dot.VerticalAlignment = 'Center'; Set-Dock $dot 'Left'
+    $tm = New-Text $time 12 'Ink3'; $tm.Margin = '8,0,0,0'; Set-Dock $tm 'Right'
+    $lb = New-Text $label 13.5 'Ink'; $lb.Margin = '12,0,0,0'
+    foreach ($e in $dot, $tm, $lb) { [void]$dp.Children.Add($e) }
+    [void]$g.Children.Add($dp); [void]$ui.QPanel.Children.Add($g)
+    $row = @{ N = $n; Dot = $dot; Time = $tm; Label = $lb; Start = $null; Seg = $null }
+    Set-StepState $row 'wait'
+    return $row
+}
+function Set-StepState($row, [string]$state, [string]$time = $null) {
+    $row.Dot.Children.Clear()
+    $c = New-Circle 20
+    switch ($state) {
+        'wait' {
+            $c.BorderThickness = 1.5; Set-Ref $c $P.Line 'Line2'; Set-Ref $c $P.Bg 'SheetPane'
+            $c.Child = New-Text "$($row.N)" 10 'Ink3'; $c.Child.HorizontalAlignment = 'Center'
+        }
+        'now' {
+            # 轉圈
+            Set-Ref $c $P.Bg 'SheetPane'
+            foreach ($a in @('Well', 100), @('Acc', 2.2)) {
+                $e = New-Object System.Windows.Shapes.Ellipse; $e.StrokeThickness = 2.5
+                Set-Ref $e ([System.Windows.Shapes.Shape]::StrokeProperty) $a[0]
+                $e.StrokeDashArray = New-Object System.Windows.Media.DoubleCollection (, [double[]]@($a[1], 100))
+                if ($a[0] -eq 'Acc') {
+                    $e.RenderTransformOrigin = '0.5,0.5'; $rt = New-Object System.Windows.Media.RotateTransform; $e.RenderTransform = $rt
+                    $an = New-Object System.Windows.Media.Animation.DoubleAnimation 0, 360, ([TimeSpan]::FromMilliseconds(900))
+                    $an.RepeatBehavior = [System.Windows.Media.Animation.RepeatBehavior]::Forever
+                    $rt.BeginAnimation([System.Windows.Media.RotateTransform]::AngleProperty, $an)
+                }
+                [void]$row.Dot.Children.Add($e)
+            }
+        }
+        default {
+            $m = @{ ok = @('Acc', 0xE73E); warn = @('Warn', 0xE7BA); err = @('Bad', 0xE711) }[$state]
+            Set-Ref $c $P.Bg "$($m[0])Soft"; $c.Child = New-Icon $m[1] 10 $m[0]
+        }
+    }
+    if ($state -eq 'now') { $row.Dot.Children.Insert(0, $c) } else { [void]$row.Dot.Children.Add($c) }
+    if ($null -ne $time -and $time -ne '') { $row.Time.Text = $time }
+    $row.Label.FontWeight = if ($state -eq 'now') { 'SemiBold' } else { 'Normal' }
+    Set-Ref $row.Label $P.Fg $(if ($state -eq 'wait' -and $script:Running) { 'Ink3' } else { 'Ink' })
+    if ($row.Seg) {
+        Set-Ref $row.Seg $P.Bg @{ wait = 'Well'; now = 'Acc'; ok = 'Acc'; warn = 'WarnBar'; err = 'Bad' }[$state]
+        $row.Seg.BeginAnimation([System.Windows.UIElement]::OpacityProperty, $null)
+        if ($state -eq 'now') {
+            $an = New-Object System.Windows.Media.Animation.DoubleAnimation 0.25, 0.8, ([TimeSpan]::FromMilliseconds(700))
+            $an.AutoReverse = $true; $an.RepeatBehavior = [System.Windows.Media.Animation.RepeatBehavior]::Forever
+            $row.Seg.BeginAnimation([System.Windows.UIElement]::OpacityProperty, $an)
+        }
+    }
+}
+# 選擇中：列出已選的項目
+function Show-Queue {
+    $q = @(Get-Queue); $upd = "$script:Page" -eq 'update'
+    $ui.QPanel.Children.Clear(); $script:Steps = @()
+    $ui.QTitle.Text = '執行單'
+    $mins = 0; $i = 0
+    foreach ($x in $q) {
+        $i++; $mins += [int]$x.Est
+        [void](New-StepRow $i $(if ($x.Label) { $x.Label } else { $x.Name }) $(if ($x.Est) { "$($x.Est) 分" } else { '' }))
+    }
+    $ui.QSub.Text = if (-not $q.Count) { '還沒有選擇項目' } elseif ($upd) { "$($q.Count) 個軟體，由上往下更新" } else { "$($q.Count) 項，大約 $mins 分鐘，由上往下執行" }
+}
+# 執行單下方的按鈕
+function Update-Go {
+    $m = $script:Mode; $q = @(Get-Queue); $upd = "$script:Page" -eq 'update'
+    $clean = -not $upd -and @($q | Where-Object { $_.Cat -eq 3 }).Count -gt 0
+    Show-If $ui.GoAsk ($m -eq 'confirm'); Show-If $ui.BtnCancel ($m -eq 'confirm')
+    Show-If $ui.BtnGo ($m -in 'pick', 'confirm')
+    Show-If $ui.BtnStop ($m -eq 'run'); Show-If $ui.BtnLogs ($m -eq 'done'); Show-If $ui.BtnBack ($m -eq 'done')
+    $tone = if ($m -eq 'confirm' -and $clean) { 'Bad' } else { 'Acc' }
+    Set-Ref $ui.BtnGo $P.CBg $tone; Set-Ref $ui.BtnGo $P.CFg "${tone}Ink"
+    $ui.BtnGo.IsEnabled = $q.Count -gt 0 -and -not $script:Scanning
+    if ($m -eq 'confirm') {
+        $ui.BtnGo.Content = if ($upd) { "確定更新 $($q.Count) 個" } else { "確定執行 $($q.Count) 項" }
+        if ($upd) {
+            $ui.GoAsk.Text = '更新時可能會關閉正在使用的軟體，請先儲存工作。VLC、7-Zip 必要時會先移除舊版再裝新版。'; Set-Ref $ui.GoAsk $P.Fg 'Ink2'
+        } else {
+            $ui.GoAsk.Text = "會清除 $UserName 的資料，並強制關閉 Chrome 和 Edge，請先儲存工作。" + $(if ($script:Sel['recyclebin']) { '資源回收筒清空後無法復原。' }); Set-Ref $ui.GoAsk $P.Fg 'Bad'
+        }
+    } else { $ui.BtnGo.Content = if ($upd) { '開始更新' } else { '開始執行' } }
 }
 
 # ---------------- 確認卡片 ----------------
@@ -722,114 +670,106 @@ $script:SheetYes = $null
 $script:SheetNo  = $null
 function Show-Sheet([string]$Title, [string]$Text, [string]$Detail = '', [string]$Yes = '確定', [string]$No = '',
                     [string]$Kind = 'warn', [scriptblock]$OnYes = $null, [scriptblock]$OnNo = $null) {
-    $ui.SheetTitle.Text = $Title
-    $ui.SheetText.Text  = $Text
-    $ui.SheetDetail.Text = $Detail
-    $ui.SheetDetailBox.Visibility = if ($Detail) { 'Visible' } else { 'Collapsed' }
-    $ui.SheetYes.Content = $Yes
-    $ui.SheetNo.Content  = $No
-    $ui.SheetNo.Visibility = if ($No) { 'Visible' } else { 'Collapsed' }
-    $icon = @{ warn = 0xE7BA; info = 0xE946; ok = 0xE73E; danger = 0xE74D }[$Kind]
-    $fg   = @{ warn = 'Warn'; info = 'Accent'; ok = 'Ok'; danger = 'Err' }[$Kind]
-    $bg   = @{ warn = 'WarnSoft'; info = 'AccentSoft'; ok = 'OkSoft'; danger = 'ErrSoft' }[$Kind]
-    $ui.SheetIcon.Text = [string][char]$icon
-    Set-Ref $ui.SheetIcon ([System.Windows.Controls.TextBlock]::ForegroundProperty) $fg
-    Set-Ref $ui.SheetIconBg ([System.Windows.Controls.Border]::BackgroundProperty) $bg
-    $script:SheetYes = $OnYes
-    $script:SheetNo  = $OnNo
+    $ui.SheetTitle.Text = $Title; $ui.SheetText.Text = $Text; $ui.SheetDetail.Text = $Detail
+    Show-If $ui.SheetDetailBox ([bool]$Detail)
+    $ui.SheetYes.Content = $Yes; $ui.SheetNo.Content = $No
+    Show-If $ui.SheetNo ([bool]$No)
+    $k = @{ warn = @(0xE7BA, 'Warn'); info = @(0xE946, 'Acc'); ok = @(0xE73E, 'Acc'); danger = @(0xE7BA, 'Bad') }[$Kind]
+    $ui.SheetIcon.Text = [string][char]$k[0]
+    Set-Ref $ui.SheetIcon $P.Fg $k[1]; Set-Ref $ui.SheetIconBg $P.Bg "$($k[1])Soft"
+    $tone = if ($Kind -eq 'danger' -and $No) { 'Bad' } else { 'Acc' }
+    Set-Ref $ui.SheetYes $P.CBg $tone; Set-Ref $ui.SheetYes $P.CFg "${tone}Ink"
+    $script:SheetYes = $OnYes; $script:SheetNo = $OnNo
     $ui.Sheet.Visibility = 'Visible'
-    $ui.SheetYes.Focus() | Out-Null
+    [void]$ui.SheetYes.Focus()
 }
 $ui.SheetYes.Add_Click({ $ui.Sheet.Visibility = 'Collapsed'; $cb = $script:SheetYes; $script:SheetYes = $null; if ($cb) { & $cb } })
 $ui.SheetNo.Add_Click({  $ui.Sheet.Visibility = 'Collapsed'; $cb = $script:SheetNo;  $script:SheetNo  = $null; if ($cb) { & $cb } })
 
-# ---------------- 畫面二：執行中 ----------------
-$script:Running = $false
-$script:Done    = $false
-$script:LogFile = $null
-$script:Steps   = @()
-$script:Counts  = @{ ok = 0; warn = 0; err = 0 }
-$LogLevels = @{ head = 'Accent'; ok = 'Ok'; warn = 'Warn'; err = 'Err'; dim = 'Text2'; info = 'Text' }
+# ---------------- 軟體更新：掃描 ----------------
+$script:ScanText = $PageInfo['update'].Sub
+$ScanWorker = {
+    param($Root)
+    $ProgressPreference = 'SilentlyContinue'
+    try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch { }
+    . (Join-Path $Root 'modules\common.ps1')
+    . (Join-Path $Root 'modules\install.ps1')
+    . (Join-Path $Root 'modules\update.ps1')
+    Get-AppUpdates
+}
 
+function Start-Scan {
+    if ($script:Scanning -or $script:Running) { return }
+    $script:Scanning = $true
+    Clear-Updates
+    $script:ScanText = '正在檢查這台電腦的軟體，大約需要半分鐘…'
+    $ui.ScanBar.IsIndeterminate = $true; $ui.BtnScan.IsEnabled = $false
+    Update-All
+
+    $rs = [runspacefactory]::CreateRunspace(); $rs.Open()
+    # 掃描用自己的訊息佇列，不要混進執行紀錄
+    $rs.SessionStateProxy.SetVariable('sync', [hashtable]::Synchronized(@{ Queue = New-Object 'System.Collections.Concurrent.ConcurrentQueue[object]' }))
+    $script:ScanPS = [powershell]::Create(); $script:ScanPS.Runspace = $rs
+    [void]$script:ScanPS.AddScript($ScanWorker.ToString()).AddArgument($Root)
+    $script:ScanHandle = $script:ScanPS.BeginInvoke()
+}
+function Clear-Updates {
+    foreach ($u in $script:Updates) { $script:Cells.Remove($u.Id); $script:Sel.Remove($u.Id) }
+    $script:Updates = @(); $script:Groups['update'] = @()
+    $PagePanels['update'].Children.Clear()
+}
+function Complete-Scan {
+    $script:Scanning = $false; $script:Scanned = $true
+    $ui.ScanBar.IsIndeterminate = $false; $ui.BtnScan.IsEnabled = $true; $ui.BtnScan.Content = '重新檢查'
+    $r = $null
+    try { $r = @($script:ScanPS.EndInvoke($script:ScanHandle))[-1] } catch { $r = @{ Error = $_.Exception.Message; Items = @() } }
+    try { $script:ScanPS.Runspace.Close(); $script:ScanPS.Dispose() } catch { }
+    if (-not $r) { $r = @{ Error = '沒有收到檢查結果。'; Items = @() } }
+    $script:Updates = @($r.Items)
+    foreach ($u in $script:Updates) { $script:Sel[$u.Id] = [bool]$u.On }
+    $main = @($script:Updates | Where-Object { $_.On }); $other = @($script:Updates | Where-Object { -not $_.On })
+    if ($main.Count)  { $script:Groups['update'] += Add-Group $PagePanels['update'] $main 'Row' 'Acc' '常用軟體' }
+    if ($other.Count) { $script:Groups['update'] += Add-Group $PagePanels['update'] $other 'Row' 'Acc' '其他元件' '開發工具、系統元件，需要時再選' }
+    $script:ScanText = if ($r.Error) { "檢查失敗：$($r.Error)" } elseif ($script:Updates.Count) { "找到 $($script:Updates.Count) 個可以更新的軟體" } else { '檢查完成，沒有找到需要更新的軟體' }
+    if ($script:Mode -in 'pick', 'confirm') { Update-All }
+}
+
+# ---------------- 執行 ----------------
+$LogLevels = @{ head = 'Ink'; ok = 'Acc'; warn = 'Warn'; err = 'Bad'; dim = 'Ink2'; info = 'Ink2' }
+$LogFont = New-Object System.Windows.Media.FontFamily 'Cascadia Mono, Consolas, Microsoft JhengHei UI'
 function Write-UiLog([string]$msg, [string]$level = 'info') {
     $time = '{0:HH:mm:ss}' -f (Get-Date)
     $tb = New-Object System.Windows.Controls.TextBlock
-    $tb.TextWrapping = 'Wrap'; $tb.FontSize = 12.5; $tb.Margin = '0,1,0,1'
-    $tb.FontFamily = New-Object System.Windows.Media.FontFamily 'Cascadia Mono, Consolas, Microsoft JhengHei UI'
-    $r0 = New-Object System.Windows.Documents.Run "$time  "
-    $r0.SetResourceReference([System.Windows.Documents.TextElement]::ForegroundProperty, 'Text3')
-    $r1 = New-Object System.Windows.Documents.Run $msg
-    $r1.SetResourceReference([System.Windows.Documents.TextElement]::ForegroundProperty, $LogLevels[$level])
+    $tb.TextWrapping = 'Wrap'; $tb.FontSize = 12.5; $tb.FontFamily = $LogFont
+    $tb.Margin = if ($level -eq 'head') { '0,9,0,2' } else { '0,1,0,1' }
+    $r0 = New-Object System.Windows.Documents.Run "$time  "; $r0.SetResourceReference($P.Run, 'Ink3')
+    $r1 = New-Object System.Windows.Documents.Run ($msg -replace '^▶ ', ''); $r1.SetResourceReference($P.Run, $LogLevels[$level])
     if ($level -eq 'head') { $r1.FontWeight = 'SemiBold' }
     [void]$tb.Inlines.Add($r0); [void]$tb.Inlines.Add($r1)
     [void]$ui.LogPanel.Children.Add($tb)
     while ($ui.LogPanel.Children.Count -gt 800) { $ui.LogPanel.Children.RemoveAt(0) }
     $ui.LogScroll.ScrollToEnd()
-    if ($level -eq 'dim' -or $level -eq 'info') { if ($msg.Trim()) { $ui.HeroSub.Text = $msg.Trim() } }
+    if ($script:Running -and $level -in 'dim', 'info' -and $msg.Trim()) { $ui.LiveSub.Text = $msg.Trim() }
     if ($script:LogFile) {
         try { [IO.File]::AppendAllText($script:LogFile, "$time  $msg`r`n", (New-Object System.Text.UTF8Encoding $false)) } catch { }
     }
 }
-
-function Set-Ring([double]$pct) {
-    $pct = [Math]::Max([double]0, [Math]::Min([double]1, [double]$pct))   # 一定要用 double，否則 PowerShell 會四捨五入成 0 或 1
-    $circ = [Math]::PI * (92 - 8) / 8      # 圓周長（以線寬為單位）
-    $ui.RingArc.StrokeDashArray = New-Object System.Windows.Media.DoubleCollection (,[double[]]@(($pct * $circ), 1000))
-    $ui.RingArc.Visibility = if ($pct -le 0) { 'Hidden' } else { 'Visible' }
-    $ui.RingText.Text = '{0:0}%' -f ($pct * 100)
-    $parent = $ui.BarFill.Parent
-    $ui.BarFill.Width = [Math]::Max([double]0, [double]($parent.ActualWidth * $pct))
-}
-
-function New-StepRow([string]$label) {
-    $dp = New-Object System.Windows.Controls.DockPanel
-    $dp.Margin = '0,4,8,4'
-    $st = New-Box 24 24 12
-    [System.Windows.Controls.DockPanel]::SetDock($st, 'Left')
-    $tm = New-Text '' 12 'Text3'; $tm.VerticalAlignment = 'Center'
-    [System.Windows.Controls.DockPanel]::SetDock($tm, 'Right')
-    $lb = New-Text $label 13.5 'Text3'; $lb.Margin = '12,0,0,0'; $lb.VerticalAlignment = 'Center'; $lb.TextTrimming = 'CharacterEllipsis'
-    [void]$dp.Children.Add($st); [void]$dp.Children.Add($tm); [void]$dp.Children.Add($lb)
-    [void]$ui.StepsPanel.Children.Add($dp)
-    $row = @{ Status = $st; Time = $tm; Label = $lb; Start = $null }
-    Set-StepState $row 'wait'
-    return $row
-}
-
-function Set-StepState($row, [string]$state, [string]$time = '') {
-    $st = $row.Status
-    $st.BorderThickness = 0; $st.Child = $null
-    switch ($state) {
-        'wait' {
-            $st.Background = [System.Windows.Media.Brushes]::Transparent
-            $st.BorderThickness = 1.5
-            Set-Ref $st ([System.Windows.Controls.Border]::BorderBrushProperty) 'Text3'
-            Set-Ref $row.Label ([System.Windows.Controls.TextBlock]::ForegroundProperty) 'Text3'
-            $row.Label.FontWeight = 'Normal'
-        }
-        'now' {
-            Set-Ref $st ([System.Windows.Controls.Border]::BackgroundProperty) 'AccentSoft'
-            $st.Child = New-Icon 0xE768 10 'Accent'
-            Set-Ref $row.Label ([System.Windows.Controls.TextBlock]::ForegroundProperty) 'Text'
-            $row.Label.FontWeight = 'SemiBold'
-            $row.Time.Text = '進行中'
-        }
-        default {
-            $map = @{ ok = @('OkSoft', 'Ok', 0xE73E); warn = @('WarnSoft', 'Warn', 0xE7BA); err = @('ErrSoft', 'Err', 0xE711) }[$state]
-            Set-Ref $st ([System.Windows.Controls.Border]::BackgroundProperty) $map[0]
-            $st.Child = New-Icon $map[2] 11 $map[1]
-            Set-Ref $row.Label ([System.Windows.Controls.TextBlock]::ForegroundProperty) 'Text'
-            $row.Label.FontWeight = 'Normal'
-            $row.Time.Text = $time
-        }
-    }
-}
-
-function Update-Meta {
+function Update-Nums {
     if (-not $script:StartTime) { return }
-    $el = (Get-Date) - $script:StartTime
-    $n = [Math]::Min($script:CurIndex + 1, [Math]::Max(1, $script:Steps.Count))
-    $ui.HeroMeta.Text = "第 $n / $($script:Steps.Count) 項　　已花 {0:mm\:ss}　　完成 $($script:Counts.ok)・注意 $($script:Counts.warn)・失敗 $($script:Counts.err)" -f $el
+    $c = $script:Counts
+    $ui.LiveNums.Text = "完成 $($c.ok)　　注意 $($c.warn)　　失敗 $($c.err)　　已花 {0:mm\:ss}" -f ((Get-Date) - $script:StartTime)
+}
+# 背景工作決定好實際順序後，執行單換成真正的步驟
+function Set-Plan($labels) {
+    $ui.QPanel.Children.Clear(); $ui.Meter.Children.Clear(); $script:Steps = @()
+    $i = 0
+    foreach ($l in $labels) {
+        $i++
+        $seg = New-Object System.Windows.Controls.Border; $seg.CornerRadius = 3; $seg.Margin = '2,0,2,0'; Set-Ref $seg $P.Bg 'Well'
+        [void]$ui.Meter.Children.Add($seg)
+        $row = New-StepRow $i $l ''; $row.Seg = $seg
+        $script:Steps += $row
+    }
 }
 
 # ---------------- 背景工作 ----------------
@@ -886,173 +826,43 @@ $Worker = {
     Send @{ T = 'done'; Summary = $summary; NeedReboot = $script:NeedReboot; Total = $plan.Count; Stopped = [bool]$sync.Stop }
 }
 
-function Set-Running([bool]$on) {
-    $script:Running = $on
-    $ui.BtnStop.Visibility = if ($on) { 'Visible' } else { 'Collapsed' }
-    $ui.BtnStop.IsEnabled = $on
-    $ui.BtnBack.Visibility = if ($on) { 'Collapsed' } else { 'Visible' }
-    foreach ($k in 'top', 1, 2, 3, 'update') { $NavButtons[$k].IsEnabled = -not $on }
-    $NavButtons['run'].IsEnabled = $true
-}
-
-function Show-Page([string]$page) {
-    $pages = @{ select = $ui.SelectPage; update = $ui.UpdatePage; run = $ui.RunPage }
-    foreach ($k in $pages.Keys) { $pages[$k].Visibility = if ($k -eq $page) { 'Visible' } else { 'Collapsed' } }
-    Set-NavActive $(if ($page -eq 'select') { 'top' } else { $page })
-}
-
-# ---------------- 軟體更新頁 ----------------
-$script:Scanning   = $false
-$script:UpdateRows = @()       # @{ Check; Item }
-$script:LastMode   = 'select'  # 上一次執行的是哪一頁的工作（完成後回到那一頁）
-
-$ScanWorker = {
-    param($Root)
-    $ProgressPreference = 'SilentlyContinue'
-    try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch { }
-    . (Join-Path $Root 'modules\common.ps1')
-    . (Join-Path $Root 'modules\install.ps1')
-    . (Join-Path $Root 'modules\update.ps1')
-    Get-AppUpdates
-}
-
-function Start-Scan {
-    if ($script:Scanning -or $script:Running) { return }
-    $script:Scanning = $true
-    $script:UpdateRows = @()
-    $ui.UpdateStack.Children.Clear()
-    $ui.UpdateSub.Text = '正在檢查這台電腦的軟體，大約需要半分鐘…'
-    $ui.ScanBar.Visibility = 'Visible'; $ui.ScanBar.IsIndeterminate = $true
-    $ui.BtnScan.IsEnabled = $false
-    $NavBadges['update'].Box.Visibility = 'Collapsed'
-    Update-UpdateInfo
-
-    $rs = [runspacefactory]::CreateRunspace(); $rs.Open()
-    # 掃描用自己的訊息佇列，不要混進執行紀錄
-    $rs.SessionStateProxy.SetVariable('sync', [hashtable]::Synchronized(@{ Queue = New-Object 'System.Collections.Concurrent.ConcurrentQueue[object]' }))
-    $script:ScanPS = [powershell]::Create(); $script:ScanPS.Runspace = $rs
-    [void]$script:ScanPS.AddScript($ScanWorker.ToString()).AddArgument($Root)
-    $script:ScanHandle = $script:ScanPS.BeginInvoke()
-}
-
-function Complete-Scan {
-    $script:Scanning = $false
-    $ui.ScanBar.IsIndeterminate = $false; $ui.ScanBar.Visibility = 'Collapsed'
-    $ui.BtnScan.IsEnabled = $true; $ui.BtnScan.Content = '重新檢查'
-    $r = $null
-    try { $r = @($script:ScanPS.EndInvoke($script:ScanHandle))[-1] } catch { $r = @{ Error = $_.Exception.Message; Items = @() } }
-    try { $script:ScanPS.Runspace.Close(); $script:ScanPS.Dispose() } catch { }
-    if (-not $r) { $r = @{ Error = '沒有收到檢查結果。'; Items = @() } }
-    if ($r.Error) { $ui.UpdateSub.Text = "檢查失敗：$($r.Error)"; Update-UpdateInfo; return }
-    Show-Updates @($r.Items)
-}
-
-function Show-Updates($items) {
-    $script:UpdateRows = @()
-    $ui.UpdateStack.Children.Clear()
-    if ($items.Count -eq 0) {
-        $ui.UpdateSub.Text = '檢查完成，沒有找到需要更新的軟體。'
-        Update-UpdateInfo; return
-    }
-    $ui.UpdateSub.Text = "找到 $($items.Count) 個可以更新的軟體。"
-    $NavBadges['update'].Text.Text = "$($items.Count)"
-    $NavBadges['update'].Box.Visibility = 'Visible'
-    foreach ($grp in @(@{ On = $true; Title = '常用軟體' }, @{ On = $false; Title = '其他（開發工具、系統元件等，需要時再開啟）' })) {
-        $list = @($items | Where-Object { [bool]$_.On -eq $grp.On })
-        if ($list.Count -eq 0) { continue }
-        $h = New-Text $grp.Title 15 'Text' 'SemiBold'; $h.Margin = '2,0,2,8'
-        [void]$ui.UpdateStack.Children.Add($h)
-        $box = New-Object System.Windows.Controls.Border
-        $box.Style = $window.Resources['CardBox']; $box.Margin = '0,0,0,24'
-        $sp = New-Object System.Windows.Controls.StackPanel; $box.Child = $sp
-        $first = $true
-        foreach ($it in $list) {
-            $row = New-Object System.Windows.Controls.Border
-            $row.Padding = '16,11'; $row.Background = [System.Windows.Media.Brushes]::Transparent; $row.Cursor = 'Hand'
-            $row.BorderThickness = if ($first) { '0' } else { '0,1,0,0' }; $first = $false
-            Set-Ref $row ([System.Windows.Controls.Border]::BorderBrushProperty) 'Stroke'
-            $row.ToolTip = $it.Id
-            $dp = New-Object System.Windows.Controls.DockPanel
-            $cb = New-Object System.Windows.Controls.CheckBox
-            $cb.Style = $window.Resources['Switch']; $cb.IsHitTestVisible = $false; $cb.VerticalAlignment = 'Center'; $cb.Margin = '12,0,0,0'
-            $cb.IsChecked = [bool]$it.On
-            [System.Windows.Controls.DockPanel]::SetDock($cb, 'Right')
-            $tx = New-Object System.Windows.Controls.StackPanel; $tx.VerticalAlignment = 'Center'
-            $lb = New-Text $it.Name 14 'Text' 'SemiBold'; $lb.TextTrimming = 'CharacterEllipsis'
-            $vs = New-Text "$($it.Version)  →  $($it.New)" 12 'Text2'; $vs.Margin = '0,2,0,0'; $vs.TextTrimming = 'CharacterEllipsis'
-            [void]$tx.Children.Add($lb); [void]$tx.Children.Add($vs)
-            [void]$dp.Children.Add($cb); [void]$dp.Children.Add($tx)
-            $row.Child = $dp; $row.Tag = $cb
-            $row.Add_MouseEnter({ param($s, $e) Set-Ref $s ([System.Windows.Controls.Border]::BackgroundProperty) 'CardHover' })
-            $row.Add_MouseLeave({ param($s, $e) $s.Background = [System.Windows.Media.Brushes]::Transparent })
-            $row.Add_MouseLeftButtonUp({ param($s, $e) $s.Tag.IsChecked = -not $s.Tag.IsChecked; Update-UpdateInfo })
-            [void]$sp.Children.Add($row)
-            $script:UpdateRows += @{ Check = $cb; Item = $it }
-        }
-        [void]$ui.UpdateStack.Children.Add($box)
-    }
-    Update-UpdateInfo
-}
-
-function Get-SelectedUpdates { @($script:UpdateRows | Where-Object { $_.Check.IsChecked } | ForEach-Object { $_.Item }) }
-function Update-UpdateInfo {
-    $n = @(Get-SelectedUpdates).Count
-    $ui.BtnUpdate.IsEnabled = ($n -gt 0) -and -not $script:Scanning
-    $ui.UpdateInfo.Text = if ($n -gt 0) { "已選 $n 個軟體，更新時可能會關閉正在使用的軟體" } elseif ($script:UpdateRows.Count) { '還沒有選擇任何軟體' } else { '' }
-}
-$ui.UpdateSub.Text = '找出這台電腦上有新版的軟體，選好之後一次更新。'
-Update-UpdateInfo
-
-function Start-Work($updates = $null) {
-    if ($script:Scanning) {
-        Show-Sheet -Title '正在檢查軟體更新' -Text '請等檢查完成後再執行，避免兩邊同時使用安裝功能。' -Kind 'info'
-        return
-    }
-    $ids = if ($updates) { @() } else { @(Get-SelectedIds) }
-    $count = if ($updates) { @($updates).Count } else { $ids.Count }
-    if ($count -eq 0) { return }
-    $script:LastMode = if ($updates) { 'update' } else { 'select' }
+function Start-Work {
+    $upd = "$script:Page" -eq 'update'
+    $q = @(Get-Queue)
+    if ($q.Count -eq 0 -or $script:Scanning) { return }
+    $ids = if ($upd) { @() } else { @($q | ForEach-Object { $_.Id }) }
+    $updates = if ($upd) { $q } else { $null }
     $logDir = Join-Path $Root 'logs'
     New-Item -ItemType Directory -Path $logDir -Force | Out-Null
     $script:LogFile = Join-Path $logDir ('run-{0:yyyyMMdd-HHmmss}.log' -f (Get-Date))
-    $ui.LogPanel.Children.Clear(); $ui.StepsPanel.Children.Clear()
-    $script:Steps = @(); $script:CurIndex = 0
-    $script:Counts = @{ ok = 0; warn = 0; err = 0 }
-    $script:StartTime = Get-Date
-    $ui.HeroTitle.Text = '準備中…'; $ui.HeroSub.Text = ''
-    Set-Ring 0
-    Show-Page 'run'
-    Write-UiLog "開始執行（$count 個項目）　電腦：$env:COMPUTERNAME　使用者：$meName" 'info'
+    $ui.LogPanel.Children.Clear(); $ui.Meter.Children.Clear()
+    $script:CurIndex = 0; $script:Counts = @{ ok = 0; warn = 0; err = 0 }; $script:StartTime = Get-Date
+    $ui.LiveKicker.Text = '準備中'; $ui.LiveTitle.Text = '馬上開始'; $ui.LiveSub.Text = ''
+    $ui.QTitle.Text = '執行中'; $ui.BtnStop.IsEnabled = $true
+    $script:Mode = 'run'; $script:Running = $true; $script:Done = $false
+    Update-All; Update-Nums
+    Write-UiLog "開始執行（$($q.Count) 個項目）　電腦：$env:COMPUTERNAME　使用者：$meName" 'info'
 
     $sync.Stop = $false; $sync.Question = $null; $sync.HasAnswer = $false
-    $script:Done = $false
-    Set-Running $true
-
-    $rs = [runspacefactory]::CreateRunspace()
-    $rs.ApartmentState = 'STA'
-    $rs.Open()
+    $rs = [runspacefactory]::CreateRunspace(); $rs.ApartmentState = 'STA'; $rs.Open()
     $rs.SessionStateProxy.SetVariable('sync', $sync)
-    $ps = [powershell]::Create()
-    $ps.Runspace = $rs
+    $ps = [powershell]::Create(); $ps.Runspace = $rs
     [void]$ps.AddScript($Worker.ToString()).AddArgument($ids).AddArgument($Root).AddArgument($updates)
     $script:PS = $ps; $script:RS = $rs
     $script:Handle = $ps.BeginInvoke()
 }
 
 function Complete-Work($msg) {
-    $script:Done = $true
-    Set-Ring 1
-    $fail = @($msg.Summary | Where-Object { $_.Status -eq '失敗' }).Count
-    $warnN = @($msg.Summary | Where-Object { $_.Status -eq '注意' }).Count
-    if ($msg.Stopped) { $ui.HeroTitle.Text = '已停止'; Set-Ring ($script:CurIndex / [Math]::Max(1, $script:Steps.Count)) }
-    elseif ($fail -gt 0) { $ui.HeroTitle.Text = "完成，但有 $fail 個項目失敗" }
-    elseif ($warnN -gt 0) { $ui.HeroTitle.Text = "完成，有 $warnN 個項目需要注意" }
-    else { $ui.HeroTitle.Text = '全部完成' }
+    $script:Done = $true; $script:Running = $false; $script:Mode = 'done'
+    $c = $script:Counts
+    $ui.LiveKicker.Text = if ($msg.Stopped) { '已停止' } else { '已完成' }
+    $ui.LiveTitle.Text = if ($msg.Stopped) { "做完 $($c.ok + $c.warn + $c.err) 項後停止" } elseif ($c.err) { "有 $($c.err) 項失敗" } elseif ($c.warn) { "跑完了，$($c.warn) 項需要注意" } else { "$($script:Steps.Count) 項都完成了" }
     Write-UiLog "記錄檔：$script:LogFile" 'dim'
-    $ui.HeroSub.Text = if ($fail -gt 0) { '可以只開啟失敗的項目再執行一次，已完成的會自動略過。' } else { '可以直接關閉視窗，工具不會留下任何背景程式。' }
-    Update-Meta
-    Set-Running $false
+    $ui.LiveSub.Text = if ($c.err) { '可以只選失敗的項目再執行一次，已完成的會自動略過' } elseif ($c.warn) { '請看下方紀錄的說明' } else { '可以直接關閉視窗，不會留下任何背景程式' }
+    $ui.QTitle.Text = '執行結果'; $ui.QSub.Text = "完成 $($c.ok)，注意 $($c.warn)，失敗 $($c.err)"
+    Update-Nums
     try { $script:PS.Dispose(); $script:RS.Close() } catch { }
+    Update-All
     if ($msg.NeedReboot -and -not $msg.Stopped) {
         Show-Sheet -Title '要現在重新開機嗎？' -Text '有些設定或更新要重新開機後才會完整生效。' `
             -Yes '立即重新開機' -No '稍後' -Kind 'info' -OnYes { Restart-Computer -Force }
@@ -1075,92 +885,70 @@ $timer.Add_Tick({
         $n++
         switch ($m.T) {
             'log'  { Write-UiLog $m.Msg $m.Level }
-            'plan' { foreach ($l in $m.Labels) { $script:Steps += (New-StepRow $l) } }
+            'plan' { Set-Plan $m.Labels }
             'progress' {
                 $script:CurIndex = $m.N
                 if ($m.N -lt $script:Steps.Count) {
-                    Set-StepState $script:Steps[$m.N] 'now'
                     $script:Steps[$m.N].Start = Get-Date
+                    Set-StepState $script:Steps[$m.N] 'now' '進行中'
                     $script:Steps[$m.N].Label.BringIntoView()
                 }
-                $ui.HeroTitle.Text = "正在處理：$($m.Text)"
-                Set-Ring ($m.N / [Math]::Max(1, $m.Total))
+                $ui.LiveKicker.Text = '正在處理'; $ui.LiveTitle.Text = $m.Text; $ui.LiveSub.Text = ''
+                $ui.QSub.Text = "第 $($m.N + 1) 項，共 $($m.Total) 項"
             }
             'stepdone' {
                 $row = $script:Steps[$m.N]
                 $state = @{ '完成' = 'ok'; '注意' = 'warn'; '失敗' = 'err' }[$m.Status]
                 $script:Counts[$state]++
-                $span = if ($row.Start) { '{0:mm\:ss}' -f ((Get-Date) - $row.Start) } else { '' }
-                Set-StepState $row $state $span
-                Set-Ring (($m.N + 1) / [Math]::Max(1, $script:Steps.Count))
+                Set-StepState $row $state $(if ($state -ne 'ok') { $m.Status } else { '{0:mm\:ss}' -f ((Get-Date) - $row.Start) })
             }
             'done' { Complete-Work $m }
         }
     }
-    if ($script:Running) { Update-Meta }
+    if ($script:Running) { Update-Nums }
     if ($script:Scanning -and $script:ScanHandle.IsCompleted) { Complete-Scan }
     # 背景工作意外結束（沒有送出 done）
     if ($script:Running -and -not $script:Done -and $script:Handle -and $script:Handle.IsCompleted -and $sync.Queue.IsEmpty) {
         foreach ($e in $script:PS.Streams.Error) { Write-UiLog "錯誤：$e" 'err' }
-        Complete-Work @{ Summary = @(@{ Status = '失敗' }); Total = 1; NeedReboot = $false; Stopped = $false }
-        $ui.HeroTitle.Text = '執行時發生錯誤，請查看詳細紀錄'
+        $script:Counts.err++
+        Complete-Work @{ Summary = @(); NeedReboot = $false; Stopped = $false }
+        $ui.LiveTitle.Text = '執行時發生錯誤'; $ui.LiveSub.Text = '請儲存紀錄到桌面，查看下方的錯誤訊息'
     }
 })
 
 # ---------------- 按鈕 ----------------
-$ui.BtnNone.Add_Click({ Set-Preset 'none' })
-$ui.BtnStart.Add_Click({
-    $ids = @(Get-SelectedIds)
-    $clean = @($Catalog | Where-Object { $_.Cat -eq 3 -and $ids -contains $_.Id } | ForEach-Object { "・$($_.Label)" })
-    if ($clean.Count -gt 0) {
-        Show-Sheet -Title '確定要清除這些資料嗎？' -Text "會清除目前使用者（$($meName.Split('\')[-1])）的資料，Chrome 與 Edge 會被強制關閉，請先儲存工作。" `
-            -Detail ($clean -join "`n") -Yes '開始清除' -No '取消' -Kind 'danger' -OnYes { Start-Work }
-    } else {
-        Start-Work
-    }
+$ui.BtnGo.Add_Click({
+    if ($script:Mode -eq 'confirm') { Start-Work; return }
+    $q = @(Get-Queue)
+    # 清除資料、更新軟體：在執行單下方再確認一次
+    if ("$script:Page" -eq 'update' -or @($q | Where-Object { $_.Cat -eq 3 }).Count -gt 0) { $script:Mode = 'confirm'; Update-Go }
+    else { Start-Work }
 })
+$ui.BtnCancel.Add_Click({ $script:Mode = 'pick'; Update-Go })
 $ui.BtnStop.Add_Click({
     $sync.Stop = $true
     $ui.BtnStop.IsEnabled = $false
     Write-UiLog '收到停止指令，做完目前這一項就停止…' 'warn'
 })
 $ui.BtnBack.Add_Click({
-    Show-Page $script:LastMode
-    if ($script:LastMode -eq 'update') { Start-Scan }     # 更新過了，清單重新檢查
+    $script:Mode = 'pick'
+    if ("$script:Page" -eq 'update') { Start-Scan } else { Update-All }      # 更新過了，清單重新檢查
 })
 $ui.BtnScan.Add_Click({ Start-Scan })
-$ui.BtnUpdate.Add_Click({
-    $sel = @(Get-SelectedUpdates)
-    if ($sel.Count -eq 0) { return }
-    Show-Sheet -Title "要更新這 $($sel.Count) 個軟體嗎？" -Text '更新時可能會關閉正在使用的軟體（例如 LINE、Teams、Chrome），請先儲存工作。VLC、7-Zip 必要時會先移除舊版再裝新版。' `
-        -Detail ((@($sel | Select-Object -First 10 | ForEach-Object { "・$($_.Name)" }) + $(if ($sel.Count -gt 10) { "…還有 $($sel.Count - 10) 個" })) -join "`n") -Yes '開始更新' -No '取消' -Kind 'warn' -OnYes { Start-Work @(Get-SelectedUpdates) }
-})
+$ui.BtnTheme.Add_Click({ Set-Theme (-not $script:Dark) })
 # 工具用完會整個刪除，所以紀錄要另外存到桌面才會留下來
-$ui.BtnLogs.Add_Click({
-    if (-not ($script:LogFile -and (Test-Path -LiteralPath $script:LogFile))) {
-        Show-Sheet -Title '還沒有紀錄' -Text '執行過項目之後才會有紀錄可以儲存。' -Kind 'info'
-        return
-    }
+$saveLog = {
     $desk = [Environment]::GetFolderPath('Desktop')
     $dest = Join-Path $desk ('一鍵安裝紀錄-{0}-{1:yyyyMMdd-HHmmss}.txt' -f $env:COMPUTERNAME, (Get-Date))
     try {
-        Copy-Item -LiteralPath $script:LogFile -Destination $dest -Force
+        Copy-Item -LiteralPath $script:LogFile -Destination $dest -Force -ErrorAction Stop
         Show-Sheet -Title '已儲存到桌面' -Text (Split-Path $dest -Leaf) -Kind 'ok'
     } catch {
         Show-Sheet -Title '儲存失敗' -Text $_.Exception.Message -Kind 'danger'
     }
-})
-$ui.BtnTheme.Add_Click({ Set-Theme (-not $script:Dark) })
-
-foreach ($k in $NavButtons.Keys) {
-    $NavButtons[$k].Add_Click({ param($s, $e)
-        $key = $s.Tag
-        if ("$key" -in 'run', 'update') { Show-Page "$key"; return }
-        Show-Page 'select'
-        if ("$key" -eq 'top') { $ui.SelectScroll.ScrollToTop() }
-        else { $Section[[int]$key].Header.BringIntoView() }
-    })
 }
+$ui.BtnLogs.Add_Click($saveLog)
+$ui.BtnLastLog.Add_Click($saveLog)
 
 $script:ForceClose = $false
 $window.Add_Closing({ param($s, $e)
@@ -1170,10 +958,8 @@ $window.Add_Closing({ param($s, $e)
             -Yes '關閉' -No '繼續執行' -Kind 'danger' -OnYes { $script:ForceClose = $true; $sync.Stop = $true; $window.Close() }
     }
 })
-$window.Add_SizeChanged({ if ($script:Running -or $script:Done) { Set-Ring ($(if ($script:Done) { 1 } else { $script:CurIndex / [Math]::Max(1, $script:Steps.Count) })) } })
 
-Set-NavActive 'top'
-Update-Selection
+Update-All
 $timer.Start()
 [void]$window.ShowDialog()
 
@@ -1182,3 +968,4 @@ $timer.Start()
 try { Get-ScheduledTask -TaskName 'OneClickSetup*' -ErrorAction SilentlyContinue | Unregister-ScheduledTask -Confirm:$false -ErrorAction SilentlyContinue } catch { }
 try { Remove-Item -LiteralPath (Join-Path $env:TEMP 'OneClickSetup') -Recurse -Force -ErrorAction SilentlyContinue } catch { }
 [Environment]::Exit(0)
+
