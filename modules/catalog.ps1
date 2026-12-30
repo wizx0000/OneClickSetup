@@ -30,6 +30,9 @@ $Catalog = @(
     @{ Id = 'quicksupport'; Cat = 1; Order = 15; Func = 'Install-QuickSupport'; Presets = 'new'; Icon = 0xE7F4; Est = 1
        Label = 'TeamViewer QuickSupport'; Sub = '遠端協助・每次下載官方最新版'
        Tip = '單一程式，直接下載到公用桌面（每個帳號的桌面都看得到）。' },
+    @{ Id = '3cx';        Cat = 1; Order = 16; Func = 'Install-3CX';            Presets = 'new'; Icon = 0xE717; Est = 2; UserData = $true
+       Label = '3CX';                     Sub = '網路電話・從微軟商店安裝'
+       Tip = '從微軟商店安裝在目前登入的使用者。沒辦法自動安裝時，會打開商店頁面讓你按。裝好後需要自己登入。' },
 
     # ---------------- ③ 清除與重設（先清除，再做設定） ----------------
     @{ Id = 'browserprofiles'; Cat = 3; Order = 30; Func = 'Clear-BrowserProfiles'; Presets = 'handover'; Icon = 0xE77B; Est = 1; UserData = $true
@@ -74,7 +77,7 @@ $Catalog = @(
        Label = '有線網卡省電關閉';        Sub = '節能功能全關，網路會中斷幾秒'
        Tip = '自動找出有線網卡（含 USB 網卡、擴充座）有哪些省電、節能選項並關閉，再取消「允許電腦關閉這個裝置以節省電源」。Wi-Fi、VPN 和網路喚醒設定不會動。' },
     @{ Id = 'startup';     Cat = 2; Order = 54; Func = 'Disable-StartupApps';    Presets = 'new'; Icon = 0xE768; Est = 1
-       Label = '停用開機啟動';            Sub = '只保留防毒'
+       Label = '停用開機啟動';            Sub = '只保留防毒和 3CX'
        Tip = '跟工作管理員的「停用」一樣，可以再重新啟用。' },
     @{ Id = 'taskbar';     Cat = 2; Order = 55; Func = 'Set-Taskbar';            Presets = 'new,handover'; Icon = 0xE8A9; Est = 1; UserData = $true; Explorer = $true
        Label = '工作列整理';              Sub = '只留檔案總管與 Chrome，關閉小工具'

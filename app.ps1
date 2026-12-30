@@ -373,7 +373,7 @@ function Test-Installed([string]$id) {
     switch ($id) {
         'office'       { return (Test-Path (Join-Path $OfficeRoot 'WINWORD.EXE')) }
         'quicksupport' { return (Test-Path $QsExe) }
-        default        { if ($Apps.ContainsKey($id)) { return [bool](Get-FirstExisting $Apps[$id].Paths) } }
+        default        { if ($Apps.ContainsKey($id)) { return [bool](Get-AppPath $Apps[$id]) } }
     }
     return $false
 }

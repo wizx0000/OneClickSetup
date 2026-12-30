@@ -1,5 +1,5 @@
 ﻿<#
-  停用開機啟動程式，只保留防毒
+  停用開機啟動程式，只保留防毒和 3CX
   - 做法跟「工作管理員 → 開機啟動應用程式 → 停用」完全一樣（寫入 StartupApproved），
     不刪除任何東西，之後可以在工作管理員裡重新啟用。
   - 涵蓋：登錄 Run（目前使用者 / 全電腦 / 32 位元）、啟動資料夾、Microsoft Store 應用程式的啟動工作
@@ -10,8 +10,8 @@
 #>
 param([switch]$ListOnly)
 
-# 保留：Windows 安全性（防毒）、常見防毒 / 企業端點防護軟體、Realtek 音效服務（停用可能造成耳機插孔偵測或音效設定失效）
-$KeepPattern = 'SecurityHealth|Windows Defender|Windows Security|MsMpEng|Avast|AVG|Kaspersky|\\avp|ESET|egui|Norton|McAfee|Trend ?Micro|Bitdefender|Sophos|Symantec|Malwarebytes|360Tray|Qihoo|Avira|Sentinel|CrowdStrike|CSFalcon|Cortex|Trellix|Cylance|Webroot|F-Secure|Panda|Comodo|Huorong|RtkAudUService|Realtek'
+# 保留：Windows 安全性（防毒）、常見防毒 / 企業端點防護軟體、Realtek 音效服務（停用可能造成耳機插孔偵測或音效設定失效）、3CX 網路電話（沒啟動會漏接來電）
+$KeepPattern = 'SecurityHealth|Windows Defender|Windows Security|MsMpEng|Avast|AVG|Kaspersky|\\avp|ESET|egui|Norton|McAfee|Trend ?Micro|Bitdefender|Sophos|Symantec|Malwarebytes|360Tray|Qihoo|Avira|Sentinel|CrowdStrike|CSFalcon|Cortex|Trellix|Cylance|Webroot|F-Secure|Panda|Comodo|Huorong|RtkAudUService|Realtek|3CX'
 
 $Disabled = New-Object System.Collections.Generic.List[string]
 
