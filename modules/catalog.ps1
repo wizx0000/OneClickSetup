@@ -70,16 +70,19 @@ $Catalog = @(
     @{ Id = 'power';       Cat = 2; Order = 52; Func = 'Set-PowerPlan';          Presets = 'new'; Icon = 0xE7E8; Est = 1
        Label = '電源設定';                Sub = '螢幕、睡眠永不，關閉快速啟動'
        Tip = '關閉顯示器和睡眠設為永不、PCI Express 連結狀態電源管理關閉，電池與一般電源都一樣，桌機也一併設定。同時關閉快速啟動，讓每次關機都是完整關機。' },
-    @{ Id = 'startup';     Cat = 2; Order = 53; Func = 'Disable-StartupApps';    Presets = 'new'; Icon = 0xE768; Est = 1
+    @{ Id = 'nicpower';    Cat = 2; Order = 53; Func = 'Set-NicPower';           Presets = 'new'; Icon = 0xE839; Est = 1
+       Label = '有線網卡省電關閉';        Sub = '節能功能全關，網路會中斷幾秒'
+       Tip = '自動找出有線網卡（含 USB 網卡、擴充座）有哪些省電、節能選項並關閉，再取消「允許電腦關閉這個裝置以節省電源」。Wi-Fi、VPN 和網路喚醒設定不會動。' },
+    @{ Id = 'startup';     Cat = 2; Order = 54; Func = 'Disable-StartupApps';    Presets = 'new'; Icon = 0xE768; Est = 1
        Label = '停用開機啟動';            Sub = '只保留防毒'
        Tip = '跟工作管理員的「停用」一樣，可以再重新啟用。' },
-    @{ Id = 'taskbar';     Cat = 2; Order = 54; Func = 'Set-Taskbar';            Presets = 'new,handover'; Icon = 0xE8A9; Est = 1; UserData = $true; Explorer = $true
+    @{ Id = 'taskbar';     Cat = 2; Order = 55; Func = 'Set-Taskbar';            Presets = 'new,handover'; Icon = 0xE8A9; Est = 1; UserData = $true; Explorer = $true
        Label = '工作列整理';              Sub = '只留檔案總管與 Chrome，關閉小工具'
        Tip = '只保留開始、搜尋、檔案總管、Google Chrome，並關閉小工具（天氣、新聞）。Windows 不允許自動關閉時，會打開設定畫面讓你按一下。' },
-    @{ Id = 'taskbarleft'; Cat = 2; Order = 55; Func = 'Set-TaskbarLeft';        Presets = 'new,handover'; Icon = 0xE8E4; Est = 1; UserData = $true; Explorer = $true
+    @{ Id = 'taskbarleft'; Cat = 2; Order = 56; Func = 'Set-TaskbarLeft';        Presets = 'new,handover'; Icon = 0xE8E4; Est = 1; UserData = $true; Explorer = $true
        Label = '工作列靠左';              Sub = '圖示靠左對齊'
        Tip = '等同「設定 > 個人化 > 工作列 > 工作列行為 > 工作列對齊」選「靠左」。Windows 10 本來就靠左，會自動略過。' },
-    @{ Id = 'classicmenu'; Cat = 2; Order = 56; Func = 'Set-ClassicContextMenu'; Presets = 'new'; Icon = 0xE700; Est = 1; UserData = $true; Explorer = $true
+    @{ Id = 'classicmenu'; Cat = 2; Order = 57; Func = 'Set-ClassicContextMenu'; Presets = 'new'; Icon = 0xE700; Est = 1; UserData = $true; Explorer = $true
        Label = '傳統右鍵選單';            Sub = '右鍵直接顯示完整選單'
        Tip = 'Windows 11 的右鍵選單改回 Windows 10 樣式。Windows 10 本來就是這樣，會自動略過。' },
     @{ Id = 'desktop';     Cat = 2; Also = 3; Order = 90; Func = 'Set-Desktop';            Presets = 'new,handover'; Icon = 0xE7F8; Est = 1; UserData = $true

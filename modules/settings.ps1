@@ -310,6 +310,111 @@ function Set-PowerPlan {
     else { Warn '快速啟動沒有關閉成功，請到「控制台 > 電源選項 > 選擇按下電源按鈕時的行為」手動關閉' }
 }
 
+# ---------------- 有線網卡省電 ----------------
+# 每家網卡的選項不一樣，所以不寫死：用驅動程式的內部代碼或名稱找出省電選項，有的才關
+$NicPowerKeys = '*EEE', 'EEE', 'AdvancedEEE', 'EEELinkAdvertisement', 'EnableGreenEthernet', 'GreenEthernet', 'PowerSavingMode',
+                'ULPMode', 'SipsEnabled', 'ReduceSpeedOnPowerDown', 'AutoDisableGigabit', '*SelectiveSuspend', '*DeviceSleepOnDisconnect'
+$NicPowerName = '節能|省電|低功耗|綠色乙太|Green Ethernet|Energy[- ]Efficient|\bEEE\b|Power ?Sav|Low Power'
+$NicPowerSkip = 'Wake|WOL|PME|IdleRestriction'    # 網路喚醒不動；IdleRestriction 是「限制省電」，關掉反而會更省電
+
+# 實體有線網卡（含 USB 網卡、擴充座）；不含 Wi-Fi、藍牙、VPN、虛擬機，也不碰已停用的網卡
+function Get-WiredAdapters {
+    return @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object {
+        $_.InterfaceType -eq 6 -and $_.NdisPhysicalMedium -in 0, 14 -and "$($_.Status)" -notin 'Disabled', 'Not Present' })
+}
+
+# 這張網卡的省電選項；Off = 驅動程式自己標示為「關閉」的值，找不到就不動它
+function Get-NicPowerOptions($nic) {
+    foreach ($p in Get-NetAdapterAdvancedProperty -InterfaceDescription $nic.InterfaceDescription -ErrorAction SilentlyContinue) {
+        $key = "$($p.RegistryKeyword)"
+        if ($key -match $NicPowerSkip) { continue }
+        if ($key -notin $NicPowerKeys -and "$($p.DisplayName)" -notmatch $NicPowerName) { continue }
+        $names = @($p.ValidDisplayValues); $vals = @($p.ValidRegistryValues)
+        $off = $null
+        for ($i = 0; $i -lt $names.Count -and $i -lt $vals.Count; $i++) {
+            if ("$($names[$i])".Trim() -match '^(Disabled?|Off|關閉|關|停用|已停用|已關閉)$') { $off = "$($vals[$i])"; break }
+        }
+        if ($null -eq $off) { continue }
+        @{ Name = "$($p.DisplayName)"; Key = $key; Off = $off; IsOff = ("$(@($p.RegistryValue)[0])" -eq $off); Prop = $p }
+    }
+}
+
+# 「允許電腦關閉這個裝置以節省電源」取消打勾。回傳 off / already / none（沒有這個選項）/ reboot（重開機後生效）/ fail
+function Disable-NicPowerOff($nic) {
+    try {
+        $pm = Get-NetAdapterPowerManagement -InterfaceDescription $nic.InterfaceDescription -ErrorAction Stop
+        if ($pm) {
+            if ("$($pm.AllowComputerToTurnOffDevice)" -eq 'Unsupported') { return 'none' }
+            if ("$($pm.AllowComputerToTurnOffDevice)" -eq 'Disabled') { return 'already' }
+            $pm.AllowComputerToTurnOffDevice = 'Disabled'
+            $pm | Set-NetAdapterPowerManagement -NoRestart -ErrorAction Stop
+            $pm = Get-NetAdapterPowerManagement -InterfaceDescription $nic.InterfaceDescription -ErrorAction Stop
+            if ("$($pm.AllowComputerToTurnOffDevice)" -eq 'Disabled') { return 'off' }
+        }
+    } catch { }
+    # 有些驅動程式不支援上面的指令，改寫微軟公布的登錄值（24 = 不允許關閉裝置），重開機後生效
+    try {
+        $class = 'HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}'
+        foreach ($k in Get-ChildItem $class -ErrorAction SilentlyContinue | Where-Object { $_.PSChildName -match '^\d{4}$' }) {
+            $v = Get-ItemProperty -LiteralPath $k.PSPath -ErrorAction SilentlyContinue
+            if ("$($v.NetCfgInstanceId)" -ne "$($nic.InterfaceGuid)") { continue }
+            if ($v.PnPCapabilities -eq 24) { return 'already' }
+            New-ItemProperty -LiteralPath $k.PSPath -Name 'PnPCapabilities' -Value 24 -PropertyType DWord -Force -ErrorAction Stop | Out-Null
+            return 'reboot'
+        }
+    } catch { }
+    return 'fail'
+}
+
+function Set-NicPower {
+    $nics = @(Get-WiredAdapters)
+    if ($nics.Count -eq 0) { Info '找不到有線網卡，略過'; return }
+    foreach ($nic in $nics) {
+        Info "網卡：$($nic.InterfaceDescription)"
+        $wasUp = "$($nic.Status)" -eq 'Up'
+
+        $opts = @(Get-NicPowerOptions $nic)
+        $todo = @($opts | Where-Object { -not $_.IsOff })
+        $failed = @()
+        foreach ($o in $todo) {
+            try { $o.Prop | Set-NetAdapterAdvancedProperty -RegistryValue $o.Off -NoRestart -ErrorAction Stop }
+            catch { $failed += $o.Name }
+        }
+        $power = Disable-NicPowerOff $nic
+
+        # 設定要重新啟動網卡才會生效，只重新啟動一次；沒有改到東西就不動網路
+        if ($todo.Count -gt $failed.Count -or $power -eq 'off') {
+            Info '重新啟動網卡，網路會中斷幾秒…'
+            try { Restart-NetAdapter -InterfaceDescription $nic.InterfaceDescription -Confirm:$false -ErrorAction Stop }
+            catch { Warn '網卡沒辦法自動重新啟動，設定會在重開機後生效'; $script:NeedReboot = $true }
+            if ($wasUp) {
+                for ($i = 0; $i -lt 30; $i++) {
+                    if ("$((Get-NetAdapter -InterfaceDescription $nic.InterfaceDescription -ErrorAction SilentlyContinue).Status)" -eq 'Up') { break }
+                    Start-Sleep -Seconds 1
+                }
+                if ($i -ge 30) { Warn '網卡還沒恢復連線，請檢查網路線，或重開機再看一次' }
+            }
+        }
+
+        # 讀回來確認
+        if ($opts.Count -eq 0) { Info '這張網卡的驅動程式沒有省電選項' }
+        else {
+            $now = @(Get-NicPowerOptions $nic)
+            $bad = @($now | Where-Object { -not $_.IsOff } | ForEach-Object { $_.Name })
+            $good = @($now | Where-Object { $_.IsOff } | ForEach-Object { $_.Name })
+            if ($good.Count -gt 0) { Ok ('省電選項已關閉：' + ($good -join '、')) }
+            if ($bad.Count -gt 0 -or $now.Count -eq 0) { Warn ('沒有關閉成功：' + ($(if ($bad.Count) { $bad } else { $todo | ForEach-Object { $_.Name } }) -join '、')) }
+        }
+        switch ($power) {
+            'off'     { Ok '「允許電腦關閉這個裝置以節省電源」：已取消打勾' }
+            'already' { Ok '「允許電腦關閉這個裝置以節省電源」：本來就沒有打勾' }
+            'none'    { Info '這張網卡沒有「允許電腦關閉這個裝置以節省電源」的選項' }
+            'reboot'  { Ok '「允許電腦關閉這個裝置以節省電源」：取消打勾（重開機後生效）'; $script:NeedReboot = $true }
+            default   { Warn '「允許電腦關閉這個裝置以節省電源」沒有改成功，請到「裝置管理員 > 網路介面卡 > 電源管理」手動取消' }
+        }
+    }
+}
+
 # ---------------- 工作列 ----------------
 function Set-Taskbar {
     $adv = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
