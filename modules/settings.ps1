@@ -15,6 +15,17 @@ function Get-CapabilityMap([string]$appName, [string]$sub) {
 }
 function Test-ProgId([string]$progId) { return (Test-Path "Registry::HKEY_CLASSES_ROOT\$progId") }
 
+# Bandizip 登記的壓縮檔類型：副檔名 -> @(ProgId, 'Bandizip')
+function Get-BandizipAssoc {
+    $bz = Get-CapabilityMap 'Bandizip' 'FileAssociations'
+    if ($bz.Count -eq 0) {
+        foreach ($e in '.zip', '.7z', '.rar', '.tar', '.gz', '.tgz', '.bz2', '.xz', '.alz', '.egg', '.zipx', '.cab') { $bz[$e] = "Bandizip$e" }
+    }
+    $map = [ordered]@{}
+    foreach ($e in ($bz.Keys | Sort-Object)) { if (Test-ProgId $bz[$e]) { $map[$e] = @($bz[$e], 'Bandizip') } }
+    return $map
+}
+
 function Set-DefaultApps {
     $assoc = [ordered]@{}   # Identifier -> @(ProgId, ApplicationName)
 
@@ -34,11 +45,8 @@ function Set-DefaultApps {
         if (Test-ProgId $c) { $assoc['.pdf'] = @($c, 'Adobe Acrobat'); break }
     }
 
-    $bz = Get-CapabilityMap 'Bandizip' 'FileAssociations'
-    if ($bz.Count -eq 0) {
-        foreach ($e in '.zip', '.7z', '.rar', '.tar', '.gz', '.tgz', '.bz2', '.xz', '.alz', '.egg', '.zipx', '.cab') { $bz[$e] = "Bandizip$e" }
-    }
-    foreach ($e in ($bz.Keys | Sort-Object)) { if (Test-ProgId $bz[$e]) { $assoc[$e] = @($bz[$e], 'Bandizip') } }
+    $bz = Get-BandizipAssoc
+    foreach ($e in $bz.Keys) { $assoc[$e] = $bz[$e] }
 
     if ($assoc.Count -eq 0) { Fail '找不到 Chrome、Acrobat Reader、Bandizip，無法設定預設程式'; return }
 
@@ -57,7 +65,6 @@ function Set-DefaultApps {
 
     if (-not $assoc.Contains('https')) { Warn '網頁：Chrome 沒裝好，略過' }
     if (-not $assoc.Contains('.pdf'))  { Warn 'PDF：Acrobat Reader 沒裝好，略過' }
-    if (-not $assoc.Contains('.zip'))  { Warn '壓縮檔：Bandizip 沒裝好，略過' }
 
     # 1. 之後在這台電腦新增的帳號：第一次登入時自動套用
     & dism.exe /Online /Import-DefaultAppAssociations:"$xmlPath" | Out-Null
@@ -103,25 +110,19 @@ function Set-DefaultApps {
         }
     }
 
-    # 3-2 PDF、壓縮檔：只針對「沒改好的副檔名」跳出 Windows 的「選擇開啟方式」視窗，選好按「一律」就完成，不用自己找
-    $exts = @(
-        @{ Ext = '.pdf'; App = 'Adobe Acrobat' },
-        @{ Ext = '.zip'; App = 'Bandizip' },
-        @{ Ext = '.7z';  App = 'Bandizip' },
-        @{ Ext = '.rar'; App = 'Bandizip' }
-    ) | Where-Object { $assoc.Contains($_.Ext) }
-    $bad = @($exts | Where-Object { -not (Test-DefaultApp $_.Ext $assoc[$_.Ext][0]) })
-    foreach ($x in $exts) { if ($bad.Ext -notcontains $x.Ext) { Ok "$($x.Ext) → $($x.App)（已經是預設）" } }
+    # 3-2 PDF：跳出 Windows 的「選擇開啟方式」視窗，選好按「一律」就完成，不用自己找
+    if (-not $assoc.Contains('.pdf')) { return }
+    if (Test-DefaultApp '.pdf' $assoc['.pdf'][0]) { Ok '.pdf → Adobe Acrobat（已經是預設）'; return }
+    foreach ($x in @(Set-ByOpenWith @(@{ Ext = '.pdf'; App = 'Adobe Acrobat' }) $assoc)) { Write-NotSet $x.Ext }
+}
 
-    # 壓縮檔可以自動改；沒成功的留在 $bad，跟 PDF 一起跳視窗手動設定
-    foreach ($x in @($bad | Where-Object { $_.Ext -ne '.pdf' })) {
-        if (Set-ArchiveDefault $x.Ext $assoc[$x.Ext][0]) {
-            Ok "$($x.Ext) → $($x.App)（自動設定）"
-            $bad = @($bad | Where-Object { $_.Ext -ne $x.Ext })
-        } else { Info "$($x.Ext) 沒辦法自動設定，改成手動選擇" }
-    }
-    if ($bad.Count -eq 0) { return }
+function Write-NotSet([string]$ext) {
+    Warn ("{0} 沒有設定成功（目前是 {1}）" -f $ext, $(if ($c = Get-CurrentProgId $ext) { $c } else { '未設定' }))
+}
 
+# 一個一個跳出「選擇開啟方式」視窗讓使用者選；回傳還沒改好的項目（按「略過」就不再追問，回傳空的）
+function Set-ByOpenWith($bad, $assoc) {
+    $isWin11 = [int](Get-CimInstance Win32_OperatingSystem).BuildNumber -ge 22000
     $list = ($bad | ForEach-Object { "・$($_.Ext)　選「$($_.App)」" }) -join "`n"
     $alwaysWord = if ($isWin11) { '「一律」' } else { '勾選「一律使用此應用程式開啟」再按「確定」' }
     $yes = Ask -Title "還有 $($bad.Count) 種檔案的預設程式要設定" `
@@ -132,8 +133,43 @@ function Set-DefaultApps {
     foreach ($x in $bad) {
         Info "請在「選擇開啟方式」視窗選「$($x.App)」，再按 $alwaysWord（$($x.Ext)）"
         Invoke-OpenWith $x.Ext
-        if (Test-DefaultApp $x.Ext $assoc[$x.Ext][0]) { Ok "$($x.Ext) → $($x.App)" }
-        else { Warn ("{0} 沒有設定成功（目前是 {1}）" -f $x.Ext, $(if ($c = Get-CurrentProgId $x.Ext) { $c } else { '未設定' })) }
+        if (Test-DefaultApp $x.Ext $assoc[$x.Ext][0]) { Ok "$($x.Ext) → $($x.App)" } else { $x }
+    }
+}
+
+# ---------------- 壓縮檔關聯 ----------------
+# ZIP、RAR、7Z → Bandizip：先自動改；不行就跳「選擇開啟方式」；再不行就打開設定頁讓使用者自己改
+function Set-ArchiveApps {
+    $assoc = Get-BandizipAssoc
+    if ($assoc.Count -eq 0) { Warn '找不到 Bandizip，請先安裝 Bandizip 再執行一次'; return }
+    $bad = @()
+    foreach ($e in '.zip', '.rar', '.7z') {
+        if (-not $assoc.Contains($e)) { Warn "$e：Bandizip 沒有登記這種檔案，略過"; continue }
+        $id = $assoc[$e][0]
+        if (Test-DefaultApp $e $id) { Ok "$e → Bandizip（已經是預設）" }
+        elseif (Set-ArchiveDefault $e $id) { Ok "$e → Bandizip（自動設定）" }
+        else { Info "$e 沒辦法自動設定，改成手動選擇"; $bad += @{ Ext = $e; App = 'Bandizip' } }
+    }
+    if ($bad.Count -eq 0) { return }
+
+    $left = @(Set-ByOpenWith $bad $assoc)
+    if ($left.Count -eq 0) { return }
+
+    $isWin11 = [int](Get-CimInstance Win32_OperatingSystem).BuildNumber -ge 22000
+    if ($isWin11) {
+        Start-Process ('ms-settings:defaultapps?registeredAppMachine=' + [uri]::EscapeDataString('Bandizip'))
+        $how = '在開啟的 Bandizip 設定頁，點下面每一種檔案，改選 Bandizip。'
+    } else {
+        Start-Process 'ms-settings:defaultapps'
+        $how = '在開啟的設定頁最下面，點「依檔案類型選擇預設應用程式」，把下面的檔案改成 Bandizip。'
+    }
+    Info '等待手動設定：壓縮檔 → Bandizip'
+    $yes = Ask -Title '設定壓縮檔的預設程式：Bandizip' -Text $how `
+               -Detail (($left | ForEach-Object { "・$($_.Ext)" }) -join "`n") -Yes '已設定，檢查' -No '略過'
+    if ($yes) { Start-Sleep -Seconds 1 }
+    Get-Process -Name SystemSettings -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    foreach ($x in $left) {
+        if (Test-DefaultApp $x.Ext $assoc[$x.Ext][0]) { Ok "$($x.Ext) → Bandizip" } else { Write-NotSet $x.Ext }
     }
 }
 
@@ -261,8 +297,6 @@ function Set-Taskbar {
     Set-Dword $adv 'ShowTaskViewButton' 0   # 工作檢視
     Set-Dword $adv 'ShowCopilotButton' 0    # Copilot
     Set-Dword $adv 'TaskbarMn' 0            # 聊天／Teams
-    try { Set-ItemProperty -Path $adv -Name 'TaskbarDa' -Value 0 -Type DWord -ErrorAction Stop }   # 小工具
-    catch { Warn '小工具按鈕無法用程式關閉，請到「設定 > 個人化 > 工作列」手動關閉' }
     # 搜尋：如果被隱藏就改成顯示圖示，原本有顯示則維持原樣
     $sk = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Search'
     $mode = (Get-ItemProperty -Path $sk -Name SearchboxTaskbarMode -ErrorAction SilentlyContinue).SearchboxTaskbarMode
@@ -327,6 +361,48 @@ $chromeXml
     } else {
         Ok '檔案總管、Google Chrome 已在工作列上'
     }
+    Set-WidgetsOff
+}
+
+# ---------------- 關閉小工具（天氣、新聞） ----------------
+# 新版 Windows 11 會擋下程式修改這個設定，被擋下時打開設定頁讓使用者自己關
+function Test-RegZero([string]$path, [string]$name) {
+    $v = (Get-ItemProperty -Path $path -Name $name -ErrorAction SilentlyContinue).$name
+    return ($null -ne $v -and $v -eq 0)
+}
+function Set-RegZero([string]$path, [string]$name) {
+    try {
+        if (-not (Test-Path $path)) { New-Item -Path $path -Force -ErrorAction Stop | Out-Null }
+        Set-ItemProperty -Path $path -Name $name -Value 0 -Type DWord -ErrorAction Stop
+    } catch { }
+    return (Test-RegZero $path $name)
+}
+function Set-WidgetsOff {
+    $build = [int](Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').CurrentBuildNumber
+    if ($build -lt 22000) {
+        # Windows 10 叫「新聞和興趣」
+        if (Set-RegZero 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Feeds' 'EnableFeeds') { Ok '新聞和興趣：已關閉（還看得到的話，重開機後就會消失）' }
+        else { Warn '新聞和興趣沒有關閉成功，請在工作列空白處按右鍵 >「新聞和興趣」>「關閉」' }
+        return
+    }
+    $adv = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+    $pol = 'HKLM:\SOFTWARE\Policies\Microsoft\Dsh'
+    if ((Test-RegZero $adv 'TaskbarDa') -or (Test-RegZero $pol 'AllowNewsAndInterests')) { Ok '小工具：本來就是關閉'; return }
+    if (Set-RegZero $adv 'TaskbarDa') { Ok '小工具：已關閉'; return }
+    if (Set-RegZero $pol 'AllowNewsAndInterests') { Ok '小工具：已關閉（檔案總管重新啟動後生效）'; return }
+
+    for ($try = 1; $try -le 2; $try++) {
+        Start-Process 'ms-settings:taskbar'
+        Info '等待手動設定：關閉小工具'
+        $yes = Ask -Title '關閉工作列的小工具' `
+                   -Text "這台電腦的 Windows 不允許程式關閉小工具，需要你按一下：`n在開啟的「工作列」設定頁，把「小工具」關閉。" `
+                   -Detail '關好之後按「已關閉，檢查」，工具會馬上確認。' -Yes '已關閉，檢查' -No '略過'
+        if (-not $yes) { break }
+        Start-Sleep -Seconds 1
+        if (Test-RegZero $adv 'TaskbarDa') { break }
+    }
+    Get-Process -Name SystemSettings -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    if (Test-RegZero $adv 'TaskbarDa') { Ok '小工具：已關閉' } else { Warn '小工具還沒關閉，可到「設定 > 個人化 > 工作列」關閉' }
 }
 
 # ---------------- 工作列靠左 ----------------

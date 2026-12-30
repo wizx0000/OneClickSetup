@@ -62,21 +62,24 @@ $Catalog = @(
 
     # ---------------- ② 系統設定 ----------------
     @{ Id = 'defaults';    Cat = 2; Order = 50; Func = 'Set-DefaultApps';        Presets = 'new'; Icon = 0xE7AC; Est = 1
-       Label = '預設程式';                Sub = 'Chrome、Acrobat、Bandizip'
-       Tip = '壓縮檔會自動改好。瀏覽器和 PDF 受 Windows 保護，會打開設定畫面讓你按一下，工具會立刻檢查。' },
-    @{ Id = 'power';       Cat = 2; Order = 51; Func = 'Set-PowerPlan';          Presets = 'new'; Icon = 0xE7E8; Est = 1
+       Label = '預設程式';                Sub = '網頁用 Chrome、PDF 用 Acrobat'
+       Tip = '瀏覽器和 PDF 受 Windows 保護，會打開設定畫面讓你按一下，工具會立刻檢查。' },
+    @{ Id = 'archives';    Cat = 2; Order = 51; Func = 'Set-ArchiveApps';        Presets = 'new,handover'; Icon = 0xF012; Est = 1; UserData = $true
+       Label = '壓縮檔關聯';              Sub = 'ZIP、RAR、7Z 用 Bandizip 開啟'
+       Tip = '會自動改好。沒成功時會跳出選擇畫面讓你按，工具會立刻檢查。需要先安裝 Bandizip。' },
+    @{ Id = 'power';       Cat = 2; Order = 52; Func = 'Set-PowerPlan';          Presets = 'new'; Icon = 0xE7E8; Est = 1
        Label = '電源設定';                Sub = '螢幕與睡眠都設為永不'
        Tip = '電池與一般電源都一樣，桌機也一併設定。' },
-    @{ Id = 'startup';     Cat = 2; Order = 52; Func = 'Disable-StartupApps';    Presets = 'new'; Icon = 0xE768; Est = 1
+    @{ Id = 'startup';     Cat = 2; Order = 53; Func = 'Disable-StartupApps';    Presets = 'new'; Icon = 0xE768; Est = 1
        Label = '停用開機啟動';            Sub = '只保留防毒'
        Tip = '跟工作管理員的「停用」一樣，可以再重新啟用。' },
-    @{ Id = 'taskbar';     Cat = 2; Order = 53; Func = 'Set-Taskbar';            Presets = 'new,handover'; Icon = 0xE8A9; Est = 1; UserData = $true; Explorer = $true
-       Label = '工作列整理';              Sub = '只留檔案總管與 Chrome'
-       Tip = '只保留開始、搜尋、檔案總管、Google Chrome。' },
-    @{ Id = 'taskbarleft'; Cat = 2; Order = 54; Func = 'Set-TaskbarLeft';        Presets = 'new,handover'; Icon = 0xE8E4; Est = 1; UserData = $true; Explorer = $true
+    @{ Id = 'taskbar';     Cat = 2; Order = 54; Func = 'Set-Taskbar';            Presets = 'new,handover'; Icon = 0xE8A9; Est = 1; UserData = $true; Explorer = $true
+       Label = '工作列整理';              Sub = '只留檔案總管與 Chrome，關閉小工具'
+       Tip = '只保留開始、搜尋、檔案總管、Google Chrome，並關閉小工具（天氣、新聞）。Windows 不允許自動關閉時，會打開設定畫面讓你按一下。' },
+    @{ Id = 'taskbarleft'; Cat = 2; Order = 55; Func = 'Set-TaskbarLeft';        Presets = 'new,handover'; Icon = 0xE8E4; Est = 1; UserData = $true; Explorer = $true
        Label = '工作列靠左';              Sub = '圖示靠左對齊'
        Tip = '等同「設定 > 個人化 > 工作列 > 工作列行為 > 工作列對齊」選「靠左」。Windows 10 本來就靠左，會自動略過。' },
-    @{ Id = 'classicmenu'; Cat = 2; Order = 55; Func = 'Set-ClassicContextMenu'; Presets = 'new'; Icon = 0xE700; Est = 1; UserData = $true; Explorer = $true
+    @{ Id = 'classicmenu'; Cat = 2; Order = 56; Func = 'Set-ClassicContextMenu'; Presets = 'new'; Icon = 0xE700; Est = 1; UserData = $true; Explorer = $true
        Label = '傳統右鍵選單';            Sub = '右鍵直接顯示完整選單'
        Tip = 'Windows 11 的右鍵選單改回 Windows 10 樣式。Windows 10 本來就是這樣，會自動略過。' },
     @{ Id = 'desktop';     Cat = 2; Also = 3; Order = 90; Func = 'Set-Desktop';            Presets = 'new,handover'; Icon = 0xE7F8; Est = 1; UserData = $true

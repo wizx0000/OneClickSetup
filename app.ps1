@@ -495,7 +495,7 @@ function Add-Group($panel, $items, [string]$kind, [string]$tone, [string]$title 
     $lk.Tag = $grp
     $lk.Add_Click({ param($s, $e)
         $can = @($s.Tag.Items | Where-Object { -not (Test-Blocked $_) })
-        $all = (Get-Picked $can).Count -eq $can.Count
+        $all = @(Get-Picked $can).Count -eq $can.Count
         foreach ($i in $can) { $script:Sel[$i.Id] = -not $all }
         Update-All
     })
@@ -540,7 +540,7 @@ function Update-All {
         Set-Ref $c.Icon $P.Fg $(if (-not $on) { 'Ink2' } elseif ("$k" -eq '3') { 'Bad' } else { 'Acc' })
         Set-Ref $c.Label $P.Fg $(if ($on) { 'Ink' } else { 'Ink2' })
         $c.Label.FontWeight = if ($on) { 'SemiBold' } else { 'Normal' }
-        $c.Count.Text = if ($items.Count) { "$((Get-Picked $items).Count)/$($items.Count)" } else { '' }
+        $c.Count.Text = if ($items.Count) { "$(@(Get-Picked $items).Count)/$($items.Count)" } else { '' }
         Show-If $PagePanels[$k] $on
     }
     $now = @(Get-Picked $Catalog | ForEach-Object { $_.Id })
@@ -552,7 +552,7 @@ function Update-All {
         Set-Ref $b $P.CLine $(if ($on) { 'Acc' } else { 'Line2' }); Set-Ref $b $P.CFg $(if ($on) { 'Acc' } else { 'Ink' })
     }
     foreach ($g in $script:Groups["$script:Page"]) {
-        $can = @($g.Items | Where-Object { -not (Test-Blocked $_) }); $n = (Get-Picked $g.Items).Count
+        $can = @($g.Items | Where-Object { -not (Test-Blocked $_) }); $n = @(Get-Picked $g.Items).Count
         $g.Link.Content = if ($can.Count -and $n -eq $can.Count) { '全部取消' } else { '全選' }
         $g.Link.IsEnabled = $can.Count -gt 0
         if ($g.Note) { $g.Note.Text = "已選 $n 項" }
