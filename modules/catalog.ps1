@@ -68,8 +68,8 @@ $Catalog = @(
        Label = '壓縮檔關聯';              Sub = 'ZIP、RAR、7Z 用 Bandizip 開啟'
        Tip = '會自動改好。沒成功時會跳出選擇畫面讓你按，工具會立刻檢查。需要先安裝 Bandizip。' },
     @{ Id = 'power';       Cat = 2; Order = 52; Func = 'Set-PowerPlan';          Presets = 'new'; Icon = 0xE7E8; Est = 1
-       Label = '電源設定';                Sub = '螢幕與睡眠都設為永不'
-       Tip = '電池與一般電源都一樣，桌機也一併設定。' },
+       Label = '電源設定';                Sub = '螢幕、睡眠永不，關閉快速啟動'
+       Tip = '關閉顯示器和睡眠設為永不、PCI Express 連結狀態電源管理關閉，電池與一般電源都一樣，桌機也一併設定。同時關閉快速啟動，讓每次關機都是完整關機。' },
     @{ Id = 'startup';     Cat = 2; Order = 53; Func = 'Disable-StartupApps';    Presets = 'new'; Icon = 0xE768; Est = 1
        Label = '停用開機啟動';            Sub = '只保留防毒'
        Tip = '跟工作管理員的「停用」一樣，可以再重新啟用。' },

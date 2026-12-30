@@ -262,10 +262,11 @@ function Disable-StartupApps {
 }
 
 # ---------------- 電源設定 ----------------
-# 平衡；關閉顯示器永不、睡眠永不（電池使用中 / 一般電源都一樣；桌機沒有電池也一併設定，不影響）
+# 平衡；關閉顯示器永不、睡眠永不、PCI Express 省電關閉（電池使用中 / 一般電源都一樣；桌機沒有電池也一併設定，不影響）；關閉快速啟動
 function Get-PowerValue([string]$sub, [string]$setting) {
     # 回傳 @(一般電源秒數, 電池秒數)；powercfg 輸出最後兩個 0x 數值依序是 AC、DC
-    $out = & powercfg.exe /query SCHEME_CURRENT $sub $setting 2>$null
+    # 用 /qh：有些電腦會把設定隱藏，/query 讀不到
+    $out = & powercfg.exe /qh SCHEME_CURRENT $sub $setting 2>$null
     $hex = @([regex]::Matches(($out -join "`n"), '0x[0-9a-fA-F]{8}') | ForEach-Object { [Convert]::ToInt32($_.Value, 16) })
     if ($hex.Count -ge 2) { return @($hex[-2], $hex[-1]) }
     return @($null, $null)
@@ -289,6 +290,24 @@ function Set-PowerPlan {
     else { Warn "關閉顯示器設定可能沒有成功（一般電源 $($mon[0]) 秒、電池 $($mon[1]) 秒）" }
     if ($sleep[0] -eq 0 -and $sleep[1] -eq 0) { Ok '讓電腦睡眠：永不（一般電源 / 電池）' }
     else { Warn "睡眠設定可能沒有成功（一般電源 $($sleep[0]) 秒、電池 $($sleep[1]) 秒）" }
+
+    # PCI Express > 連結狀態電源管理：關閉（0 = 關閉、1 = 中度省電、2 = 高度省電）
+    if ($null -eq (Get-PowerValue 'SUB_PCIEXPRESS' 'ASPM')[0]) { Info 'PCI Express 連結狀態電源管理：這台電腦沒有這個設定，略過' }
+    else {
+        & powercfg.exe /setacvalueindex SCHEME_CURRENT SUB_PCIEXPRESS ASPM 0
+        & powercfg.exe /setdcvalueindex SCHEME_CURRENT SUB_PCIEXPRESS ASPM 0
+        & powercfg.exe /setactive SCHEME_CURRENT     # 重新套用目前的計劃才會立刻生效
+        $pcie = Get-PowerValue 'SUB_PCIEXPRESS' 'ASPM'
+        if ($pcie[0] -eq 0 -and $pcie[1] -eq 0) { Ok 'PCI Express 連結狀態電源管理：關閉（一般電源 / 電池）' }
+        else { Warn "PCI Express 連結狀態電源管理可能沒有關閉成功（一般電源 $($pcie[0])、電池 $($pcie[1])）" }
+    }
+
+    # 快速啟動：關閉。公司原則如果強制開啟，這裡改了也沒有用，要提醒
+    $forced = (Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' -Name HiberbootEnabled -ErrorAction SilentlyContinue).HiberbootEnabled
+    $written = Set-RegZero 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power' 'HiberbootEnabled'
+    if ($forced -eq 1) { Warn '快速啟動：這台電腦的公司原則強制開啟，無法關閉' }
+    elseif ($written) { Ok '快速啟動：關閉（下次關機後生效）' }
+    else { Warn '快速啟動沒有關閉成功，請到「控制台 > 電源選項 > 選擇按下電源按鈕時的行為」手動關閉' }
 }
 
 # ---------------- 工作列 ----------------
