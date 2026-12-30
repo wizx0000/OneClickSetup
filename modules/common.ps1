@@ -93,6 +93,34 @@ function Save-File([string]$url, [string]$dest) {
     Info ("下載完成（{0:N1} MB）" -f ((Get-Item $dest).Length / 1MB))
 }
 
+# 找出目前使用者桌面上「別人留下的檔案和資料夾」。主視窗確認時、實際清除時都用這個，看到的和刪的才會一樣。
+# 不列入：捷徑（由「整理桌面」處理）、程式檔（可能是 AnyDesk、QuickSupport 這類工具）、
+#         這個工具本身（包括放著啟動器的資料夾）、工具存的紀錄檔
+# 回傳 @{ Blocked = 不能清除的原因或 $null; Items = 檔案和資料夾 }
+function Get-DesktopFiles([string]$desk = $UserDesk) {
+    if (-not $desk -or -not (Test-Path -LiteralPath $desk)) { return @{ Blocked = '找不到桌面資料夾'; Items = @() } }
+    # 桌面同步到雲端或放在伺服器時，刪除會連雲端、伺服器上的檔案一起刪
+    $cloud = @($env:OneDrive, $env:OneDriveCommercial, $env:OneDriveConsumer) | Where-Object { $_ }
+    if (@($cloud | Where-Object { "$desk\".StartsWith("$($_.TrimEnd('\'))\", [StringComparison]::OrdinalIgnoreCase) }).Count -or $desk -match '\\OneDrive( - [^\\]+)?\\') {
+        return @{ Blocked = '桌面正在跟 OneDrive 同步，刪除會連雲端的檔案一起刪掉'; Items = @() }
+    }
+    if ($desk.StartsWith('\\')) { return @{ Blocked = '桌面放在網路伺服器上，刪除會動到伺服器的檔案'; Items = @() } }
+
+    $keepExt = '.lnk', '.url', '.exe', '.msi', '.bat', '.cmd', '.ps1', '.appref-ms'
+    $items = foreach ($i in Get-ChildItem -LiteralPath $desk -Force -ErrorAction SilentlyContinue) {
+        if ($i.Name -eq 'desktop.ini' -or $i.Name -like '一鍵安裝紀錄-*.txt') { continue }
+        if ($i.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }      # 指向別處的連結
+        if ($i.PSIsContainer) {
+            if ("$Root\".StartsWith("$($i.FullName)\", [StringComparison]::OrdinalIgnoreCase)) { continue }
+            $tool = Get-ChildItem -LiteralPath $i.FullName -Filter '*.bat' -Recurse -Depth 3 -File -Force -ErrorAction SilentlyContinue |
+                Where-Object { $_.Length -lt 100KB -and (Select-String -LiteralPath $_.FullName -Pattern 'OneClickSetup' -SimpleMatch -Quiet) } | Select-Object -First 1
+            if ($tool) { continue }
+        } elseif ($i.Extension -in $keepExt) { continue }
+        $i
+    }
+    return @{ Blocked = $null; Items = @($items) }
+}
+
 # ---------------- 瀏覽器、檔案總管 ----------------
 # 重複關閉，直到連續 3 秒都沒有再被自動啟動（Edge 的「啟動加速」會在背景自己重開）
 function Stop-Browsers {

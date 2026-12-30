@@ -2,6 +2,7 @@
   功能清單：主視窗用來產生開關，背景執行時用來決定要呼叫哪個函式。
   Order   ：實際執行順序（安裝 → 清除 → 設定 → 重新啟動檔案總管 → 整理桌面）
   Presets ：情境卡會開啟哪些項目（new = 新電腦安裝，handover = 交機清除）
+  Also    ：同時顯示在另一個分類（共用同一個開關）
   UserData：會動到「目前登入使用者」的資料；用別人的管理員帳號執行時會停用
   Explorer：執行後需要重新啟動檔案總管
   Icon    ：Segoe Fluent Icons / Segoe MDL2 Assets 圖示代碼
@@ -52,6 +53,9 @@ $Catalog = @(
     @{ Id = 'downloads';   Cat = 3; Order = 36; Func = 'Move-DownloadsToRecycle'; Presets = 'handover'; Icon = 0xE896; Est = 1; UserData = $true
        Label = '下載資料夾';              Sub = '內容移到資源回收筒'
        Tip = '「下載」資料夾內容全部移到資源回收筒。' },
+    @{ Id = 'desktopfiles'; Cat = 3; Order = 36; Func = 'Move-DesktopFilesToRecycle'; Presets = 'handover'; Icon = 0xE8A5; Est = 1; UserData = $true
+       Label = '桌面檔案';                Sub = '檔案和資料夾移到資源回收筒'
+       Tip = '目前使用者桌面上的檔案和資料夾（Excel、Word、圖片等）移到資源回收筒。捷徑、程式（例如 AnyDesk）和這個工具不會動。桌面有跟 OneDrive 同步時不會清除。' },
     @{ Id = 'recyclebin';  Cat = 3; Order = 37; Func = 'Clear-RecycleBinAll';    Presets = 'handover'; Icon = 0xE74D; Est = 1; UserData = $true
        Label = '清空資源回收筒';          Sub = '清空後無法復原'
        Tip = '清空資源回收筒，無法復原。' },
@@ -75,9 +79,9 @@ $Catalog = @(
     @{ Id = 'classicmenu'; Cat = 2; Order = 55; Func = 'Set-ClassicContextMenu'; Presets = 'new'; Icon = 0xE700; Est = 1; UserData = $true; Explorer = $true
        Label = '傳統右鍵選單';            Sub = '右鍵直接顯示完整選單'
        Tip = 'Windows 11 的右鍵選單改回 Windows 10 樣式。Windows 10 本來就是這樣，會自動略過。' },
-    @{ Id = 'desktop';     Cat = 2; Order = 90; Func = 'Set-Desktop';            Presets = 'new,handover'; Icon = 0xE7F8; Est = 1; UserData = $true
+    @{ Id = 'desktop';     Cat = 2; Also = 3; Order = 90; Func = 'Set-Desktop';            Presets = 'new,handover'; Icon = 0xE7F8; Est = 1; UserData = $true
        Label = '整理桌面';                Sub = '固定順序，移除多餘捷徑'
-       Tip = '資源回收筒、本機、控制台、Chrome、LINE、Word、Excel、Acrobat、TeamViewer、Bandizip。檔案和資料夾不動。' }
+       Tip = '資源回收筒、本機、控制台、Chrome、LINE、Word、Excel、Acrobat、TeamViewer、Bandizip。只處理捷徑，檔案要用「清除與重設」的「桌面檔案」清除。' }
 )
 
 $CatalogCategories = @{

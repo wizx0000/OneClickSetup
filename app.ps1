@@ -378,7 +378,7 @@ function Test-Installed([string]$id) {
     return $false
 }
 function Test-Blocked($item) { return [bool]($item.UserData -and -not $SameUser) }
-function Get-PageItems($page) { if ("$page" -eq 'update') { return @($script:Updates) } else { return @($Catalog | Where-Object { $_.Cat -eq $page } | Sort-Object { $_.Order }) } }
+function Get-PageItems($page) { if ("$page" -eq 'update') { return @($script:Updates) } else { return @($Catalog | Where-Object { $_.Cat -eq $page -or $_.Also -eq $page } | Sort-Object { $_.Order }) } }
 function Get-Picked($items) { return @($items | Where-Object { $script:Sel[$_.Id] }) }
 function Get-Queue { if ("$script:Page" -eq 'update') { return @(Get-Picked $script:Updates) } else { return @(Get-Picked @($Catalog | Sort-Object { $_.Order })) } }
 
@@ -440,11 +440,13 @@ function New-Cell($item, [string]$kind, [string]$sub, [string]$tone) {
     $b.ToolTip = $(if ($item.Tip) { $item.Tip } else { "$nm`n$($item.Id)" })
     [System.Windows.Automation.AutomationProperties]::SetName($b, $nm)
     $b.Add_Click({ param($s, $e) $script:Sel[$s.Tag] = -not $script:Sel[$s.Tag]; Update-All })
-    $script:Cells[$item.Id] = @{ Button = $b; Icon = $ic; Mark = $mk; Kind = $kind; Tone = $tone }
+    # 同一個項目可能出現在兩頁，各有自己的畫面元件，共用選取狀態
+    $key = if ($script:Cells.ContainsKey($item.Id)) { "$($item.Id)#2" } else { $item.Id }
+    $script:Cells[$key] = @{ Id = $item.Id; Button = $b; Icon = $ic; Mark = $mk; Kind = $kind; Tone = $tone }
     return $b
 }
 function Update-Cell([string]$id) {
-    $c = $script:Cells[$id]; $on = [bool]$script:Sel[$id]; $t = $c.Tone
+    $c = $script:Cells[$id]; $on = [bool]$script:Sel[$c.Id]; $t = $c.Tone
     Set-Ref $c.Icon $P.Fg $(if ($on) { $t } else { 'Ink3' })
     if ($on) { Set-Ref $c.Mark $P.Bg $t } else { $c.Mark.Background = $Clear }
     $c.Mark.BorderThickness = if ($on) { 0 } else { 1.5 }; Set-Ref $c.Mark $P.Line 'Line2'
@@ -660,7 +662,13 @@ function Update-Go {
         if ($upd) {
             $ui.GoAsk.Text = '更新時可能會關閉正在使用的軟體，請先儲存工作。VLC、7-Zip 必要時會先移除舊版再裝新版。'; Set-Ref $ui.GoAsk $P.Fg 'Ink2'
         } else {
-            $ui.GoAsk.Text = "會清除 $UserName 的資料，並強制關閉 Chrome 和 Edge，請先儲存工作。" + $(if ($script:Sel['recyclebin']) { '資源回收筒清空後無法復原。' }); Set-Ref $ui.GoAsk $P.Fg 'Bad'
+            $ask = "會清除 $UserName 的資料，並強制關閉 Chrome 和 Edge，請先儲存工作。"
+            if ($script:Sel['desktopfiles']) {
+                $df = Get-DesktopFiles
+                if ($df.Blocked) { $ask += "$($df.Blocked)，所以桌面檔案不會清除。" }
+                elseif ($df.Items.Count) { $ask += "包括桌面上的 $($df.Items.Count) 個檔案和資料夾：$((@($df.Items | Select-Object -First 3) | ForEach-Object { $_.Name }) -join '、')$(if ($df.Items.Count -gt 3) { '…' })。" }
+            }
+            $ui.GoAsk.Text = $ask + $(if ($script:Sel['recyclebin']) { '資源回收筒清空後無法復原。' }); Set-Ref $ui.GoAsk $P.Fg 'Bad'
         }
     } else { $ui.BtnGo.Content = if ($upd) { '開始更新' } else { '開始執行' } }
 }

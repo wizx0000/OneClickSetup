@@ -361,6 +361,41 @@ function Move-DownloadsToRecycle {
     Ok "已移動 $n 個項目到資源回收筒"
 }
 
+# 檔案（或資料夾裡的檔案）是不是正在被其他程式使用。
+# 要先檢查：直接刪除使用中的檔案，Windows 會跳出對話框卡住整個流程
+function Get-LockedFile($item) {
+    $files = if ($item.PSIsContainer) { Get-ChildItem -LiteralPath $item.FullName -Recurse -File -Force -ErrorAction SilentlyContinue } else { $item }
+    foreach ($x in $files) {
+        try { ([IO.File]::Open($x.FullName, 'Open', 'Read', 'None')).Close() }
+        catch [System.UnauthorizedAccessException] { }
+        catch [System.IO.IOException] { return $x.Name }
+        catch { if ($_.Exception.InnerException -is [System.IO.IOException]) { return $x.Name } }
+    }
+    return $null
+}
+
+# 桌面上別人留下的檔案和資料夾（捷徑和程式不動，見 common.ps1 的 Get-DesktopFiles）
+function Move-DesktopFilesToRecycle {
+    Add-Type -AssemblyName Microsoft.VisualBasic
+    $r = Get-DesktopFiles
+    if ($r.Blocked) { Warn "桌面檔案沒有清除：$($r.Blocked)，請手動處理"; return }
+    if ($r.Items.Count -eq 0) { Ok '桌面沒有需要清除的檔案'; return }
+    $n = 0
+    foreach ($item in $r.Items) {
+        $busy = Get-LockedFile $item
+        if ($busy) { Warn "$($item.Name) 正在使用中，沒有清除。請關閉開啟它的程式後，再執行一次「桌面檔案」"; continue }
+        try {
+            if ($item.PSIsContainer) {
+                [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory($item.FullName, 'OnlyErrorDialogs', 'SendToRecycleBin')
+            } else {
+                [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($item.FullName, 'OnlyErrorDialogs', 'SendToRecycleBin')
+            }
+            $n++; Info "  $($item.Name)"
+        } catch { Warn "無法移動：$($item.Name)" }
+    }
+    Ok "已把桌面上 $n 個檔案和資料夾移到資源回收筒"
+}
+
 function Clear-RecycleBinAll {
     Clear-RecycleBin -Force -ErrorAction SilentlyContinue
     Ok '資源回收筒已清空'
